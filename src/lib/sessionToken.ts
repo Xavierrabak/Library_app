@@ -1,5 +1,12 @@
 // Signed session cookie helpers. Uses Web Crypto only, so it also runs in proxy.ts.
 export const SESSION_COOKIE = "lcs_login_id";
+export const SESSION_IDLE_TIMEOUT_SECONDS = 30 * 60;
+export const SESSION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  path: "/",
+  maxAge: SESSION_IDLE_TIMEOUT_SECONDS,
+};
 
 const encoder = new TextEncoder();
 
@@ -40,7 +47,10 @@ export interface SessionData {
 }
 
 export async function signSession(loginId: string, accountType: string): Promise<string> {
-  const payload = toBase64Url(encoder.encode(JSON.stringify({ l: loginId, r: accountType })));
+  const expiresAt = Math.floor(Date.now() / 1000) + SESSION_IDLE_TIMEOUT_SECONDS;
+  const payload = toBase64Url(
+    encoder.encode(JSON.stringify({ l: loginId, r: accountType, e: expiresAt })),
+  );
   const signature = await crypto.subtle.sign("HMAC", await hmacKey("sign"), encoder.encode(payload));
   return `${payload}.${toBase64Url(new Uint8Array(signature))}`;
 }
@@ -64,8 +74,16 @@ export async function verifySession(token: string | null | undefined): Promise<S
   const raw = fromBase64Url(payload);
   if (!raw) return null;
   try {
-    const data = JSON.parse(new TextDecoder().decode(raw)) as { l?: unknown; r?: unknown };
-    return typeof data.l === "string" && typeof data.r === "string"
+    const data = JSON.parse(new TextDecoder().decode(raw)) as {
+      l?: unknown;
+      r?: unknown;
+      e?: unknown;
+    };
+    return typeof data.l === "string" &&
+      typeof data.r === "string" &&
+      typeof data.e === "number" &&
+      Number.isSafeInteger(data.e) &&
+      data.e > Math.floor(Date.now() / 1000)
       ? { loginId: data.l, accountType: data.r }
       : null;
   } catch {

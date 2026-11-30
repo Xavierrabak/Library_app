@@ -37,7 +37,7 @@ Logic lives in `src/lib/inventory.ts` and `src/lib/nextDay.ts`; the routes under
 
 ## Login, sessions and access control (localhost only)
 
-- The login page (`/`) checks the login ID and password against the `account` table (passwords are stored as plain text) and sets an HMAC-signed `lcs_login_id` cookie (`src/lib/sessionToken.ts`). The signing key is `SESSION_SECRET` from `.env`, falling back to `DB_PASSWORD`. This is for local use only and isn't hardened for deployment.
+- The login page (`/`) checks the login ID and password against the `account` table (passwords are stored as plain text) and sets an HMAC-signed `lcs_login_id` cookie (`src/lib/sessionToken.ts`). Sessions expire after 30 minutes of inactivity and renew while navigating protected pages or APIs. The signing key is `SESSION_SECRET` from `.env`, falling back to `DB_PASSWORD`. This is for local use only and isn't hardened for deployment.
 - `src/proxy.ts` locks every page and API route except `/`, `/ForgotPassword`, `/api/session` and `/api/password-reset`. Signed-out visitors are redirected to `/`. `/AdminDash/*`, `/CreateAccount` and `/api/librarian/*` are librarian-only; patrons are redirected to `/UserDash` (403 for the API).
 - The profile icon (top right, shown when signed in) shows the user's name, login ID and role, and has a **Log out** button.
 - `/ForgotPassword`: enter login ID + full name; if they match an account you can set a new password (8+ characters).

@@ -1,23 +1,30 @@
 import "server-only";
 import sql from "mssql";
 
-const config: sql.config = {
-  server: process.env.DB_SERVER ?? "",
-  database: process.env.DB_NAME ?? "",
-  user: process.env.DB_USER,
-  password: process.env.DB_PASSWORD,
-  options: { encrypt: true, trustServerCertificate: false },
-  pool: { max: 10, min: 0, idleTimeoutMillis: 30000 },
-};
-
 // Cache the pool on globalThis so dev hot-reloads don't open new connections.
 const globalForDb = globalThis as unknown as {
   dbPool?: Promise<sql.ConnectionPool>;
 };
 
+function getConfig(): sql.config {
+  const server = process.env.DB_SERVER?.trim();
+  if (!server) {
+    throw new Error("DB_SERVER is not set. Check the .env file and restart the dev server.");
+  }
+
+  return {
+    server,
+    database: process.env.DB_NAME ?? "",
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    options: { encrypt: true, trustServerCertificate: false },
+    pool: { max: 10, min: 0, idleTimeoutMillis: 30000 },
+  };
+}
+
 export function getPool(): Promise<sql.ConnectionPool> {
   if (!globalForDb.dbPool) {
-    globalForDb.dbPool = new sql.ConnectionPool(config)
+    globalForDb.dbPool = new sql.ConnectionPool(getConfig())
       .connect()
       .catch((err) => {
         globalForDb.dbPool = undefined;

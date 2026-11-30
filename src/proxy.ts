@@ -1,13 +1,36 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { SESSION_COOKIE, verifySession } from "@/lib/sessionToken";
+import {
+  SESSION_COOKIE,
+  SESSION_COOKIE_OPTIONS,
+  signSession,
+  verifySession,
+} from "@/lib/sessionToken";
 
-// Reachable without logging in: the login page, password reset, and the session endpoint.
-const PUBLIC_PATHS = ["/", "/ForgotPassword", "/api/session", "/api/password-reset"];
+// Reachable without logging in: account entry points and the temporary DB health check.
+const PUBLIC_PATHS = [
+  "/",
+  "/ForgotPassword",
+  "/api/session",
+  "/api/password-reset",
+  "/api/db-check",
+];
 const LIBRARIAN_ONLY = ["/AdminDash", "/CreateAccount", "/api/librarian"];
 
 function isLibrarianOnly(pathname: string): boolean {
   return LIBRARIAN_ONLY.some((base) => pathname === base || pathname.startsWith(`${base}/`));
+}
+
+async function refreshSession(
+  response: NextResponse,
+  session: { loginId: string; accountType: string },
+): Promise<NextResponse> {
+  response.cookies.set(
+    SESSION_COOKIE,
+    await signSession(session.loginId, session.accountType),
+    SESSION_COOKIE_OPTIONS,
+  );
+  return response;
 }
 
 // Everything else requires a signed session cookie, and librarian-only areas additionally
@@ -31,15 +54,21 @@ export async function proxy(request: NextRequest) {
 
   if (isLibrarianOnly(pathname) && session.accountType !== "librarian") {
     if (isApi) {
-      return NextResponse.json(
-        { ok: false, code: "FORBIDDEN", error: "Only librarians can perform this action." },
-        { status: 403 },
+      return refreshSession(
+        NextResponse.json(
+          { ok: false, code: "FORBIDDEN", error: "Only librarians can perform this action." },
+          { status: 403 },
+        ),
+        session,
       );
     }
-    return NextResponse.redirect(new URL("/UserDash", request.url));
+    return refreshSession(
+      NextResponse.redirect(new URL("/UserDash", request.url)),
+      session,
+    );
   }
 
-  return NextResponse.next();
+  return refreshSession(NextResponse.next(), session);
 }
 
 export const config = {
