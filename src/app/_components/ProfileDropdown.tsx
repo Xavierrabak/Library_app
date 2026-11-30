@@ -48,7 +48,7 @@ export function ProfileDropdown({ profile }: { profile: Profile | null }) {
   }
 
   return (
-    <div ref={containerRef} className="fixed right-4 top-4 z-50">
+    <div ref={containerRef} className="no-print fixed right-4 top-4 z-50">
       <button
         type="button"
         aria-label="Profile menu"
@@ -57,7 +57,14 @@ export function ProfileDropdown({ profile }: { profile: Profile | null }) {
         onClick={() => setOpen((value) => !value)}
         className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-slate-700 shadow-lg ring-1 ring-slate-200 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-400"
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-6 w-6" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          className="h-6 w-6"
+          aria-hidden="true"
+        >
           <circle cx="12" cy="8" r="4" />
           <path d="M4 20c0-3.5 3.6-6 8-6s8 2.5 8 6" strokeLinecap="round" />
         </svg>
@@ -70,8 +77,12 @@ export function ProfileDropdown({ profile }: { profile: Profile | null }) {
         >
           {profile ? (
             <>
-              <p className="truncate font-semibold text-slate-800">{profile.name}</p>
-              <p className="truncate text-sm text-slate-500">{profile.loginId}</p>
+              <p className="truncate font-semibold text-slate-800">
+                {profile.name}
+              </p>
+              <p className="truncate text-sm text-slate-500">
+                {profile.loginId}
+              </p>
               <p className="mt-1 text-xs uppercase tracking-wide text-slate-400">
                 {profile.accountType}
               </p>

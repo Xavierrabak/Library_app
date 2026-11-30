@@ -1,5 +1,5 @@
 import "server-only";
-import { getPool, sql, withTransaction } from "./db";
+import { requireLibrarian } from "./auth";
 import {
   COPY_STATUS,
   FINE_PER_OVERDUE_DAY,
@@ -8,7 +8,7 @@ import {
   resolveCopyStatus,
   type CopyStatus,
 } from "./config";
-import { requireLibrarian } from "./auth";
+import { getPool, sql, withTransaction } from "./db";
 import { ServiceError } from "./errors";
 import {
   isValidIsbn13,
@@ -34,11 +34,14 @@ export interface CopyRef {
   copyNumber: number;
 }
 
-function shelfLimit(capacity: number | null): number {
+export function shelfLimit(capacity: number | null): number {
   return Math.min(capacity ?? MAX_SHELF_CAPACITY, MAX_SHELF_CAPACITY);
 }
 
-async function countShelf(runner: Runner, shelfId: number): Promise<number> {
+export async function countShelf(
+  runner: Runner,
+  shelfId: number,
+): Promise<number> {
   const result = await runner
     .request()
     .input("id", sql.Int, shelfId)
@@ -50,13 +53,18 @@ async function countShelf(runner: Runner, shelfId: number): Promise<number> {
 
 // Locking the shelf row serializes every add/move/remove touching that shelf,
 // so the count read afterwards cannot change before this transaction commits.
-async function lockShelves(tx: Tx, shelfIds: number[]): Promise<Map<number, ShelfInfo>> {
+async function lockShelves(
+  tx: Tx,
+  shelfIds: number[],
+): Promise<Map<number, ShelfInfo>> {
   const found = new Map<number, ShelfInfo>();
   for (const id of [...new Set(shelfIds)].sort((a, b) => a - b)) {
     const row = await tx
       .request()
       .input("id", sql.Int, id)
-      .query("SELECT capacity FROM dbo.shelf WITH (UPDLOCK, ROWLOCK) WHERE id = @id");
+      .query(
+        "SELECT capacity FROM dbo.shelf WITH (UPDLOCK, ROWLOCK) WHERE id = @id",
+      );
     if (!row.recordset.length) continue;
     found.set(id, {
       id,
@@ -77,11 +85,19 @@ async function lockCopyAndShelves(
       .request()
       .input("b", sql.Int, ref.bookId)
       .input("c", sql.Int, ref.copyNumber)
-      .query("SELECT shelfID FROM dbo.book_copy WHERE id = @b AND copyNumber = @c");
+      .query(
+        "SELECT shelfID FROM dbo.book_copy WHERE id = @b AND copyNumber = @c",
+      );
     if (!peek.recordset.length) {
-      throw new ServiceError("COPY_NOT_FOUND", "That book copy does not exist.");
+      throw new ServiceError(
+        "COPY_NOT_FOUND",
+        "That book copy does not exist.",
+      );
     }
-    const shelves = await lockShelves(tx, [peek.recordset[0].shelfID, ...extraShelfIds]);
+    const shelves = await lockShelves(tx, [
+      peek.recordset[0].shelfID,
+      ...extraShelfIds,
+    ]);
     const copy = await tx
       .request()
       .input("b", sql.Int, ref.bookId)
@@ -90,7 +106,10 @@ async function lockCopyAndShelves(
         "SELECT shelfID, status FROM dbo.book_copy WITH (UPDLOCK, READCOMMITTEDLOCK) WHERE id = @b AND copyNumber = @c",
       );
     if (!copy.recordset.length) {
-      throw new ServiceError("COPY_NOT_FOUND", "That book copy does not exist.");
+      throw new ServiceError(
+        "COPY_NOT_FOUND",
+        "That book copy does not exist.",
+      );
     }
     if (copy.recordset[0].shelfID === peek.recordset[0].shelfID) {
       return {
@@ -117,7 +136,11 @@ async function appLock(tx: Tx, resource: string): Promise<void> {
 }
 
 function parseAuthors(raw: unknown): string[] {
-  const list = Array.isArray(raw) ? raw : typeof raw === "string" ? raw.split(/[;\n]/) : [];
+  const list = Array.isArray(raw)
+    ? raw
+    : typeof raw === "string"
+      ? raw.split(/[;\n]/)
+      : [];
   const names = list
     .map((a) => (typeof a === "string" ? a.trim() : ""))
     .filter(Boolean);
@@ -127,7 +150,10 @@ function parseAuthors(raw: unknown): string[] {
   }
   for (const name of unique) {
     if (name.length > 200) {
-      throw new ServiceError("INVALID_INPUT", "Author names must be 200 characters or fewer.");
+      throw new ServiceError(
+        "INVALID_INPUT",
+        "Author names must be 200 characters or fewer.",
+      );
     }
   }
   return unique;
@@ -151,7 +177,10 @@ export interface AddBookResult extends CopyRef {
 }
 
 // Adds a copy of the book with this ISBN, creating the bibliographic record first when the ISBN is new.
-export async function addBook(actor: string | null, input: AddBookInput): Promise<AddBookResult> {
+export async function addBook(
+  actor: string | null,
+  input: AddBookInput,
+): Promise<AddBookResult> {
   await requireLibrarian(actor);
 
   const isbn = normalizeIsbn(input.isbn);
@@ -183,7 +212,10 @@ export async function addBook(actor: string | null, input: AddBookInput): Promis
       }
       const year = parsePositiveInt(input.releaseYear, "Release year");
       if (year > new Date().getFullYear()) {
-        throw new ServiceError("INVALID_INPUT", "Release year cannot be in the future.");
+        throw new ServiceError(
+          "INVALID_INPUT",
+          "Release year cannot be in the future.",
+        );
       }
       details = {
         title: requireText(input.title, "Title", 255),
@@ -197,7 +229,10 @@ export async function addBook(actor: string | null, input: AddBookInput): Promis
     const shelves = await lockShelves(tx, [shelfId]);
     const shelf = shelves.get(shelfId);
     if (!shelf) {
-      throw new ServiceError("SHELF_NOT_FOUND", `Shelf ${shelfId} does not exist.`);
+      throw new ServiceError(
+        "SHELF_NOT_FOUND",
+        `Shelf ${shelfId} does not exist.`,
+      );
     }
     if (shelf.count >= shelf.capacity) {
       throw new ServiceError(
@@ -223,20 +258,26 @@ export async function addBook(actor: string | null, input: AddBookInput): Promis
         const found = await tx
           .request()
           .input("name", sql.VarChar(sql.MAX), name)
-          .query("SELECT TOP 1 id FROM dbo.author WHERE name = @name ORDER BY id");
+          .query(
+            "SELECT TOP 1 id FROM dbo.author WHERE name = @name ORDER BY id",
+          );
         let authorId: number | undefined = found.recordset[0]?.id;
         if (authorId === undefined) {
           const created = await tx
             .request()
             .input("name", sql.VarChar(sql.MAX), name)
-            .query("INSERT INTO dbo.author (name) OUTPUT INSERTED.id VALUES (@name)");
+            .query(
+              "INSERT INTO dbo.author (name) OUTPUT INSERTED.id VALUES (@name)",
+            );
           authorId = created.recordset[0].id as number;
         }
         await tx
           .request()
           .input("b", sql.Int, bookId)
           .input("a", sql.Int, authorId)
-          .query("INSERT INTO dbo.book_author (bookID, authorID) VALUES (@b, @a)");
+          .query(
+            "INSERT INTO dbo.book_author (bookID, authorID) VALUES (@b, @a)",
+          );
       }
     }
 
@@ -291,26 +332,36 @@ export async function removeCopy(
       .request()
       .input("b", sql.Int, ref.bookId)
       .input("c", sql.Int, ref.copyNumber)
-      .query("SELECT returnDate FROM dbo.loan WHERE bookID = @b AND copyNumber = @c");
+      .query(
+        "SELECT returnDate FROM dbo.loan WHERE bookID = @b AND copyNumber = @c",
+      );
     const hold = await tx
       .request()
       .input("b", sql.Int, ref.bookId)
       .input("c", sql.Int, ref.copyNumber)
-      .query("SELECT 1 AS x FROM dbo.hold WHERE bookID = @b AND copyNumber = @c");
+      .query(
+        "SELECT 1 AS x FROM dbo.hold WHERE bookID = @b AND copyNumber = @c",
+      );
 
     const activeLoan =
       (loan.recordset.length > 0 && loan.recordset[0].returnDate === null) ||
       status === COPY_STATUS.onLoan ||
       status === COPY_STATUS.onLoanAndOnHold;
     if (activeLoan) {
-      throw new ServiceError("COPY_ON_LOAN", "This copy is checked out and cannot be removed.");
+      throw new ServiceError(
+        "COPY_ON_LOAN",
+        "This copy is checked out and cannot be removed.",
+      );
     }
     if (
       hold.recordset.length > 0 ||
       status === COPY_STATUS.onHold ||
       status === COPY_STATUS.onLoanAndOnHold
     ) {
-      throw new ServiceError("COPY_ON_HOLD", "A patron is waiting on this copy; it cannot be removed.");
+      throw new ServiceError(
+        "COPY_ON_HOLD",
+        "A patron is waiting on this copy; it cannot be removed.",
+      );
     }
 
     // A returned loan row would otherwise block the delete through its foreign key.
@@ -318,7 +369,9 @@ export async function removeCopy(
       .request()
       .input("b", sql.Int, ref.bookId)
       .input("c", sql.Int, ref.copyNumber)
-      .query("DELETE FROM dbo.loan WHERE bookID = @b AND copyNumber = @c AND returnDate IS NOT NULL");
+      .query(
+        "DELETE FROM dbo.loan WHERE bookID = @b AND copyNumber = @c AND returnDate IS NOT NULL",
+      );
     await tx
       .request()
       .input("b", sql.Int, ref.bookId)
@@ -346,20 +399,31 @@ export async function moveCopy(
     bookId: parsePositiveInt(input.bookId, "Book ID"),
     copyNumber: parsePositiveInt(input.copyNumber, "Copy number"),
   };
-  const destinationId = parsePositiveInt(input.destinationShelfId, "Destination shelf");
+  const destinationId = parsePositiveInt(
+    input.destinationShelfId,
+    "Destination shelf",
+  );
 
   return withTransaction(async (tx) => {
-    const { shelfId, shelves } = await lockCopyAndShelves(tx, ref, [destinationId]);
+    const { shelfId, shelves } = await lockCopyAndShelves(tx, ref, [
+      destinationId,
+    ]);
     const from = shelves.get(shelfId)!;
     const to = shelves.get(destinationId);
     if (!to) {
-      throw new ServiceError("SHELF_NOT_FOUND", `Shelf ${destinationId} does not exist.`);
+      throw new ServiceError(
+        "SHELF_NOT_FOUND",
+        `Shelf ${destinationId} does not exist.`,
+      );
     }
     if (shelfId === destinationId) {
       return { moved: false, copy: ref, fromShelf: from, toShelf: to };
     }
     if (to.count >= to.capacity) {
-      throw new ServiceError("SHELF_FULL", `Shelf ${destinationId} is full (${to.count}/${to.capacity}).`);
+      throw new ServiceError(
+        "SHELF_FULL",
+        `Shelf ${destinationId} is full (${to.count}/${to.capacity}).`,
+      );
     }
 
     await tx
@@ -367,7 +431,9 @@ export async function moveCopy(
       .input("b", sql.Int, ref.bookId)
       .input("c", sql.Int, ref.copyNumber)
       .input("s", sql.Int, destinationId)
-      .query("UPDATE dbo.book_copy SET shelfID = @s WHERE id = @b AND copyNumber = @c");
+      .query(
+        "UPDATE dbo.book_copy SET shelfID = @s WHERE id = @b AND copyNumber = @c",
+      );
 
     return {
       moved: true,
@@ -395,7 +461,9 @@ export async function returnCopy(
     copyNumber: parsePositiveInt(input.copyNumber, "Copy number"),
   };
   const returnDate =
-    input.returnDate === undefined ? todayIso() : parseIsoDate(input.returnDate);
+    input.returnDate === undefined
+      ? todayIso()
+      : parseIsoDate(input.returnDate);
 
   return withTransaction(async (tx) => {
     await lockCopyAndShelves(tx, ref);
@@ -416,7 +484,10 @@ export async function returnCopy(
          WHERE l.bookID = @b AND l.copyNumber = @c AND l.returnDate IS NULL`,
       );
     if (!loan.recordset.length) {
-      throw new ServiceError("NOT_ON_LOAN", "This copy is not currently on loan.");
+      throw new ServiceError(
+        "NOT_ON_LOAN",
+        "This copy is not currently on loan.",
+      );
     }
     const { onLoanTo, oldFine, newFine } = loan.recordset[0] as {
       onLoanTo: string;
@@ -438,21 +509,27 @@ export async function returnCopy(
         .request()
         .input("who", sql.VarChar(100), onLoanTo)
         .input("delta", sql.Int, Math.round(newFine - oldFine))
-        .query("UPDATE dbo.account SET fines = fines + @delta WHERE loginID = @who");
+        .query(
+          "UPDATE dbo.account SET fines = fines + @delta WHERE loginID = @who",
+        );
     }
 
     const hold = await tx
       .request()
       .input("b", sql.Int, ref.bookId)
       .input("c", sql.Int, ref.copyNumber)
-      .query("SELECT 1 AS x FROM dbo.hold WHERE bookID = @b AND copyNumber = @c");
+      .query(
+        "SELECT 1 AS x FROM dbo.hold WHERE bookID = @b AND copyNumber = @c",
+      );
     const status = resolveCopyStatus(false, hold.recordset.length > 0);
     await tx
       .request()
       .input("b", sql.Int, ref.bookId)
       .input("c", sql.Int, ref.copyNumber)
       .input("status", sql.NVarChar(255), status)
-      .query("UPDATE dbo.book_copy SET status = @status WHERE id = @b AND copyNumber = @c");
+      .query(
+        "UPDATE dbo.book_copy SET status = @status WHERE id = @b AND copyNumber = @c",
+      );
 
     return { copy: ref, status, fine: newFine };
   });

@@ -1,0 +1,117 @@
+export function LoanTable(props: any) {
+  return props.loans.length != 0 ? (
+    <table className="w-full text-left table-auto min-w-max">
+      <thead>
+        <tr>
+          <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
+            <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
+              Book ID
+            </p>
+          </th>
+          <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
+            <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
+              Shelf ID
+            </p>
+          </th>
+          <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
+            <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
+              Copy Number
+            </p>
+          </th>
+          <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
+            <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
+              Title
+            </p>
+          </th>
+          <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
+            <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
+              On Loan To
+            </p>
+          </th>
+          <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
+            <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
+              Loan Date
+            </p>
+          </th>
+          <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
+            <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
+              Due Date
+            </p>
+          </th>
+          <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
+            <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
+              Return Date
+            </p>
+          </th>
+          <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
+            <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
+              Fines
+            </p>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {props.loans.map((loan: any) => (
+          <tr key={`${loan.bookId}-${loan.copyNumber}`}>
+            <td className="p-4 border-b border-blue-gray-50">
+              <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
+                {loan.bookId}
+              </p>
+            </td>
+            <td className="p-4 border-b border-blue-gray-50">
+              <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
+                {loan.shelfID}
+              </p>
+            </td>
+            <td className="p-4 border-b border-blue-gray-50">
+              <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
+                {loan.copyNumber}
+              </p>
+            </td>
+            <td className="p-4 border-b border-blue-gray-50">
+              <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
+                {loan.bookTitle}
+              </p>
+            </td>
+            <td className="p-4 border-b border-blue-gray-50">
+              <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
+                {loan.onLoanTo}
+              </p>
+            </td>
+            <td className="p-4 border-b border-blue-gray-50">
+              <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
+                {UTCFormat.format(loan.loanDate)}
+              </p>
+            </td>
+            <td className="p-4 border-b border-blue-gray-50">
+              <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
+                {UTCFormat.format(loan.dueDate)}
+              </p>
+            </td>
+            <td className="p-4 border-b border-blue-gray-50">
+              <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
+                {loan.returnDate
+                  ? UTCFormat.format(loan.returnDate)
+                  : "Not Returned"}
+              </p>
+            </td>
+            <td className="p-4 border-b border-blue-gray-50">
+              <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
+                ${loan.fines}
+              </p>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  ) : (
+    <div className="h-24 w-lg flex justify-center items-center">
+      <p className="text-sm">No loans</p>
+    </div>
+  );
+}
+
+const UTCFormat = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeZone: "UCT",
+});
