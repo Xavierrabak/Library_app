@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import Link from "next/link";
+import BookActions from "./BookActions";
 
 const books = [
   {
@@ -25,7 +27,17 @@ type BookPageProps = {
   params: Promise<{ title: string }>;
 };
 
-export default async function BookPage({ params }: BookPageProps) {
+export default function BookPage({ params }: BookPageProps) {
+  return (
+    <Suspense
+      fallback={<p className="p-8 text-center text-slate-600">Loading...</p>}
+    >
+      <BookContent params={params} />
+    </Suspense>
+  );
+}
+
+async function BookContent({ params }: BookPageProps) {
   const { title } = await params;
   const book = books.find(
     (item) => item.title === decodeURIComponent(title),
@@ -58,20 +70,7 @@ export default async function BookPage({ params }: BookPageProps) {
         <p className="mt-2 text-slate-600">by {book.author}</p>
         <p className="mt-6 text-slate-700">{book.description}</p>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
-          <button
-            type="button"
-            className="rounded-full bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300"
-          >
-            Borrow book
-          </button>
-          <button
-            type="button"
-            className="rounded-full border-2 border-blue-600 px-6 py-3 font-semibold text-blue-700 transition hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-blue-300"
-          >
-            Place on hold
-          </button>
-        </div>
+        <BookActions title={book.title} />
       </section>
     </main>
   );
