@@ -2,10 +2,10 @@ export function ReturnTable(props: any) {
   return props.returns.length != 0 ? (
     <table className="w-full text-left table-auto min-w-max">
       <thead>
-        <tr>
+        <tr className="bg-slate-200">
           <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
             <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
-              Book ID
+              ISBN
             </p>
           </th>
           <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
@@ -23,11 +23,13 @@ export function ReturnTable(props: any) {
               Title
             </p>
           </th>
-          <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
-            <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
-              Returned By
-            </p>
-          </th>
+          {(props.includeActorID ?? true) && (
+            <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
+              <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
+                Returned By
+              </p>
+            </th>
+          )}
           <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
             <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
               Loan Date
@@ -52,10 +54,13 @@ export function ReturnTable(props: any) {
       </thead>
       <tbody>
         {props.returns.map((loan: any) => (
-          <tr key={`${loan.bookId}-${loan.copyNumber}`}>
+          <tr
+            className="even:bg-slate-100"
+            key={`${loan.bookId}-${loan.copyNumber}`}
+          >
             <td className="p-4 border-b border-blue-gray-50">
               <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
-                {loan.bookId}
+                {loan.isbn}
               </p>
             </td>
             <td className="p-4 border-b border-blue-gray-50">
@@ -73,11 +78,13 @@ export function ReturnTable(props: any) {
                 {loan.bookTitle}
               </p>
             </td>
-            <td className="p-4 border-b border-blue-gray-50">
-              <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
-                {loan.onLoanTo}
-              </p>
-            </td>
+            {(props.includeActorID ?? true) && (
+              <td className="p-4 border-b border-blue-gray-50">
+                <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
+                  {loan.onLoanTo}
+                </p>
+              </td>
+            )}
             <td className="p-4 border-b border-blue-gray-50">
               <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
                 {UTCFormat.format(loan.loanDate)}
@@ -105,8 +112,8 @@ export function ReturnTable(props: any) {
       </tbody>
     </table>
   ) : (
-    <div className="h-24 w-lg flex justify-center items-center">
-      <p className="text-sm">No returns</p>
+    <div className="h-24 w-lg flex justify-center items-center p-6 rounded-lg border border-dashed border-slate-300">
+      <p className="text-sm">No returns found.</p>
     </div>
   );
 }

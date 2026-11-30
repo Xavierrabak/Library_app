@@ -1,11 +1,11 @@
-export function HoldTable(props: any) {
-  return props.holds.length != 0 ? (
+export function LoanTable(props: any) {
+  return props.loans.length != 0 ? (
     <table className="w-full text-left table-auto min-w-max">
       <thead>
-        <tr>
+        <tr className="bg-slate-200">
           <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
             <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
-              Book ID
+              ISBN
             </p>
           </th>
           <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
@@ -23,61 +23,76 @@ export function HoldTable(props: any) {
               Title
             </p>
           </th>
+          {(props.includeActorID ?? true) && (
+            <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
+              <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
+                On Loan To
+              </p>
+            </th>
+          )}
           <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
             <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
-              Hold By
+              Loan Date
             </p>
           </th>
           <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
             <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
-              Hold Date
+              Due Date
             </p>
           </th>
           <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
             <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
-              Expiration Date
+              Fines
             </p>
           </th>
         </tr>
       </thead>
       <tbody>
-        {props.holds.map((hold: any) => (
-          <tr key={`${hold.bookId}-${hold.copyNumber}`}>
+        {props.loans.map((loan: any) => (
+          <tr
+            key={`${loan.bookId}-${loan.copyNumber}`}
+            className="even:bg-slate-100"
+          >
             <td className="p-4 border-b border-blue-gray-50">
               <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
-                {hold.bookId}
+                {loan.isbn}
               </p>
             </td>
             <td className="p-4 border-b border-blue-gray-50">
               <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
-                {hold.shelfID}
+                {loan.shelfID}
               </p>
             </td>
             <td className="p-4 border-b border-blue-gray-50">
               <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
-                {hold.copyNumber}
+                {loan.copyNumber}
               </p>
             </td>
             <td className="p-4 border-b border-blue-gray-50">
               <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
-                {hold.bookTitle}
+                {loan.bookTitle}
+              </p>
+            </td>
+            {(props.includeActorID ?? true) && (
+              <td className="p-4 border-b border-blue-gray-50">
+                <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
+                  {loan.onLoanTo}
+                </p>
+              </td>
+            )}
+            <td className="p-4 border-b border-blue-gray-50">
+              <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
+                {UTCFormat.format(loan.loanDate)}
               </p>
             </td>
             <td className="p-4 border-b border-blue-gray-50">
               <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
-                {hold.onHoldTo}
+                {UTCFormat.format(loan.dueDate)}
               </p>
             </td>
             <td className="p-4 border-b border-blue-gray-50">
               <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
-                {UTCFormat.format(hold.holdDate)}
-              </p>
-            </td>
-            <td className="p-4 border-b border-blue-gray-50">
-              <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
-                {hold.expirationDate
-                  ? UTCFormat.format(hold.expirationDate)
-                  : "No Expiration"}
+                ${loan.fines}
               </p>
             </td>
           </tr>
@@ -85,8 +100,8 @@ export function HoldTable(props: any) {
       </tbody>
     </table>
   ) : (
-    <div className="h-24 w-lg flex justify-center items-center">
-      <p className="text-sm">No holds</p>
+    <div className="h-24 w-lg flex justify-center items-center p-6 rounded-lg border border-dashed border-slate-300">
+      <p className="text-sm">No loans found.</p>
     </div>
   );
 }

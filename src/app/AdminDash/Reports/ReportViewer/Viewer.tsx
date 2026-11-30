@@ -1,41 +1,61 @@
 "use client";
 
-import { HoldTable } from "./HoldTable";
-import { LoanTable } from "./LoanTable";
-import { ReturnTable } from "./ReturnTable";
+import { AccountTable } from "@/app/_components/AccountTable";
+import { HoldTable } from "../../../_components/HoldTable";
+import { LoanTable } from "../../../_components/LoanTable";
+import { ReturnTable } from "../../../_components/ReturnTable";
 import { ShelfTable } from "./ShelfTable";
 
 export function ReportViewer(props: any) {
   return (
-    <div className="mt-8 space-y-6 w-full">
+    <>
       {props.reportData.reportType == "loans" && (
-        <LoanTable loans={props.reportData.loans} />
+        <div className="mt-8 space-y-6 w-full rounded-2xl bg-white p-6 shadow-md print-remove-shadow">
+          <LoanTable loans={props.reportData.loans} />
+        </div>
       )}
       {props.reportData.reportType == "returns" && (
-        <ReturnTable returns={props.reportData.returns} />
+        <div className="mt-8 space-y-6 w-full rounded-2xl bg-white p-6 shadow-md print-remove-shadow">
+          <ReturnTable returns={props.reportData.returns} />
+        </div>
       )}
       {props.reportData.reportType == "holds" && (
-        <HoldTable holds={props.reportData.holds} />
+        <div className="mt-8 space-y-6 w-full rounded-2xl bg-white p-6 shadow-md print-remove-shadow">
+          <HoldTable holds={props.reportData.holds} />
+        </div>
       )}
       {props.reportData.reportType == "patronOverview" && (
         <div className="flex flex-col wrap justify-center items-start gap-6">
-          <div className="w-full">
-            <h2>Loans</h2>
+          <div className="mt-8 w-full rounded-2xl bg-white p-6 shadow-md print-remove-shadow text-slate-500">
+            <h2 className="mb-4 text-xl font-bold text-slate-800">
+              {capitalizeFirstLetter(props.reportData.accountInfo.accountType)}{" "}
+              Account Details
+            </h2>
+            <AccountTable accountInfo={props.reportData.accountInfo} />
+          </div>
+          <div className="space-y-6 w-full rounded-2xl bg-white p-6 shadow-md print-remove-shadow text-slate-500">
+            <h2 className="mb-4 text-xl font-bold text-slate-800">Loans</h2>
             <LoanTable loans={props.reportData.loans} />
           </div>
-          <div className="w-full">
-            <h2>Returns</h2>
+          <div className="space-y-6 w-full rounded-2xl bg-white p-6 shadow-md print-remove-shadow text-slate-500">
+            <h2 className="mb-4 text-xl font-bold text-slate-800">Returns</h2>
             <ReturnTable returns={props.reportData.returns} />
           </div>
-          <div className="w-full">
-            <h2>Holds</h2>
+          <div className="space-y-6 w-full rounded-2xl bg-white p-6 shadow-md print-remove-shadow text-slate-500">
+            <h2 className="mb-4 text-xl font-bold text-slate-800">Holds</h2>
             <HoldTable holds={props.reportData.holds} />
           </div>
         </div>
       )}
       {props.reportData.reportType == "shelf" && (
-        <ShelfTable booksOnShelf={props.reportData.booksOnShelf} />
+        <div className="mt-8 space-y-6 w-full rounded-2xl bg-white p-6 shadow-md print-remove-shadow">
+          <ShelfTable booksOnShelf={props.reportData.booksOnShelf} />
+        </div>
       )}
-    </div>
+    </>
   );
+}
+
+function capitalizeFirstLetter(val: string) {
+  return String(val).charAt(0).toUpperCase() + String(val).slice(1);
 }

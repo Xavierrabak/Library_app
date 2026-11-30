@@ -4,7 +4,7 @@ import { generateReport } from "@/lib/reports";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { PrintButton } from "./PrintButton";
+import { PrintButton } from "../../../_components/PrintButton";
 import { ReportViewer } from "./Viewer";
 
 enum ReportType {
@@ -31,81 +31,78 @@ async function ReportContent(props: any) {
 
     return (
       <>
-        <h1 className="text-3xl font-bold text-slate-800">
-          {ReportType[reportType]} Report
-        </h1>
-        {!data.accountInfo &&
-          !patronID &&
-          !startDate &&
-          !endDate &&
-          reportType != "patronOverview" &&
-          reportType != "shelf" && (
-            <p className="mt-2 text-slate-600">All {ReportType[reportType]}s</p>
-          )}
-        {patronID && !data.accountInfo && (
-          <p className="mt-2 text-slate-600">From Account: {patronID}</p>
-        )}
-        {startDate && !endDate && (
-          <p className="mt-2 text-slate-600">
-            After: {UTCFormat.format(Date.parse(startDate))}
-          </p>
-        )}
-        {endDate && !startDate && (
-          <p className="mt-2 text-slate-600">
-            Before: {UTCFormat.format(Date.parse(endDate))}
-          </p>
-        )}
-        {endDate && startDate && (
-          <p className="mt-2 text-slate-600">
-            {UTCFormat.format(Date.parse(startDate))} to{" "}
-            {UTCFormat.format(Date.parse(endDate))}
-          </p>
-        )}
-        {data.shelfInfo && (
-          <p className="mt-2 text-slate-600">
-            Shelf ID: {data.shelfInfo.id}{" "}
-            {data.shelfInfo.capacity && data.shelfInfo.count
-              ? ` | ${data.shelfInfo.count}/${data.shelfInfo.capacity} Books on Shelf `
-              : ""}
-          </p>
-        )}
-        {data.accountInfo && (
-          <div>
-            <p className="text-slate-600">
-              Login ID: {data.accountInfo.loginId}
-            </p>
-            <p className="text-slate-600">Name: {data.accountInfo.name}</p>
-            <p className="text-slate-600">
-              Address: {data.accountInfo.address}
-            </p>
-            <p className="text-slate-600">Fines: ${data.accountInfo.fines}</p>
-            <p className="text-slate-600">
-              Account Type: {data.accountInfo.accountType}
-            </p>
+        <div className="rounded-2xl bg-white p-8 shadow-xl print-remove-shadow">
+          <div className="flex justify-between items-center ">
+            <h1 className="text-3xl font-bold text-slate-800">
+              {ReportType[reportType]} Report
+            </h1>
+            <PrintButton />
           </div>
-        )}
+          {!data.accountInfo &&
+            !patronID &&
+            !startDate &&
+            !endDate &&
+            reportType != "patronOverview" &&
+            reportType != "shelf" && (
+              <p className="mt-2 text-slate-600">
+                All {ReportType[reportType]}s
+              </p>
+            )}
+          {patronID && !data.accountInfo && (
+            <p className="mt-2 text-slate-600">From Account: {patronID}</p>
+          )}
+          {startDate && !endDate && (
+            <p className="mt-2 text-slate-600">
+              After: {UTCFormat.format(Date.parse(startDate))}
+            </p>
+          )}
+          {endDate && !startDate && (
+            <p className="mt-2 text-slate-600">
+              Before: {UTCFormat.format(Date.parse(endDate))}
+            </p>
+          )}
+          {endDate && startDate && (
+            <p className="mt-2 text-slate-600">
+              {UTCFormat.format(Date.parse(startDate))} to{" "}
+              {UTCFormat.format(Date.parse(endDate))}
+            </p>
+          )}
+          {data.shelfInfo && (
+            <p className="mt-2 text-slate-600">
+              Shelf ID: {data.shelfInfo.id}{" "}
+              {data.shelfInfo.capacity && data.shelfInfo.count
+                ? ` | ${data.shelfInfo.count}/${data.shelfInfo.capacity} Books on Shelf `
+                : ""}
+            </p>
+          )}
+        </div>
         <ReportViewer reportData={data} />
       </>
     );
   } catch (e) {
-    console.log(e);
     if (e instanceof ServiceError) {
       if (e.code == "ACCOUNT_NOT_FOUND") {
         return (
-          <div className="h-24 w-lg flex justify-center items-center">
-            <p>Account Not Found.</p>
+          <div className="space-y-6 w-full rounded-2xl bg-white p-6 shadow-md print-remove-shadow">
+            <div className="h-24 w-lg flex justify-center items-center p-6 rounded-lg border border-dashed border-slate-300">
+              <p className="text-sm">Account Not Found.</p>
+            </div>
           </div>
         );
       } else if (e.code == "SHELF_NOT_FOUND") {
         return (
-          <div className="h-24 w-lg flex justify-center items-center">
-            <p>Shelf Not Found.</p>
+          <div className="space-y-6 w-full rounded-2xl bg-white p-6 shadow-md print-remove-shadow">
+            <div className="h-24 w-lg flex justify-center items-center p-6 rounded-lg border border-dashed border-slate-300">
+              <p>Shelf Not Found.</p>
+            </div>
           </div>
         );
       } else {
         return (
-          <div className="h-24 w-lg flex justify-center items-center">
-            <p>Invalid Data.</p>
+          <div className="space-y-6 w-full rounded-2xl bg-white p-6 shadow-md print-remove-shadow">
+            <div className="h-24 w-lg flex justify-center items-center p-6 rounded-lg border border-dashed border-slate-300">
+              <p>Invalid Data.</p>
+            </div>
           </div>
         );
       }
@@ -122,13 +119,7 @@ async function ReportContent(props: any) {
 export default async function ReportView({ searchParams }) {
   return (
     <main className="min-h-screen flex items-center bg-slate-100 px-4 py-12">
-      <section className="mx-auto max-w-full rounded-2xl bg-white p-8 shadow-xl print-remove-shadow">
-        <div className="flex justify-between items-center">
-          <p className="no-print mb-2 text-sm font-semibold uppercase tracking-widest text-blue-600">
-            Librarian Tools
-          </p>
-          <PrintButton />
-        </div>
+      <section className="mx-auto max-w-full">
         <Suspense
           fallback={<p className="mt-8 text-slate-500">Loading report...</p>}
         >

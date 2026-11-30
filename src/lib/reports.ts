@@ -23,6 +23,7 @@ export interface AuthorInfo {
 
 export interface LoanInfo {
   bookId: number;
+  isbn: string;
   bookTitle: string;
   shelfID: number;
   copyNumber: number;
@@ -35,6 +36,7 @@ export interface LoanInfo {
 
 export interface HoldInfo {
   bookId: number;
+  isbn: string;
   bookTitle: string;
   shelfID: number;
   copyNumber: number;
@@ -63,11 +65,23 @@ export interface ReportInfo {
   returns?: Array<LoanInfo>;
 }
 
+export async function generatePatronReport(
+  patronID: string,
+): Promise<ReportInfo> {
+  return {
+    reportType: "patronOverview",
+    accountInfo: await getAccountInfo(patronID),
+    loans: await getLoans(patronID, undefined, undefined),
+    holds: await getHolds(patronID, undefined, undefined),
+    returns: await getReturns(patronID, undefined, undefined),
+  };
+}
+
 export async function generateReport(
   reportType: string,
   startDate?: Date,
   endDate?: Date,
-  patronID?: number,
+  patronID?: string,
   shelfID?: number,
 ): Promise<ReportInfo> {
   switch (reportType) {
@@ -89,16 +103,16 @@ export async function generateReport(
     case "patronOverview":
       return {
         reportType: "patronOverview",
-        accountInfo: await getAccountInfo(patronID),
-        loans: await getReturns(patronID, startDate, endDate),
+        accountInfo: await getAccountInfo(patronID!),
+        loans: await getLoans(patronID, startDate, endDate),
         holds: await getHolds(patronID, startDate, endDate),
         returns: await getReturns(patronID, startDate, endDate),
       };
     case "shelf":
       return {
         reportType: "shelf",
-        shelfInfo: await getShelfInfo(shelfID),
-        booksOnShelf: await getBooksOnShelf(shelfID),
+        shelfInfo: await getShelfInfo(shelfID!),
+        booksOnShelf: await getBooksOnShelf(shelfID!),
       };
     default:
       throw new ServiceError(
@@ -135,17 +149,18 @@ export async function getShelfInfo(shelfId: number): Promise<ShelfInfo> {
 // If no patronID is specified, all patron loans are included.
 // If no dates are specified, then no range is used.
 export async function getLoans(
-  patronID?: number,
+  patronID?: string,
   startDate?: Date,
   endDate?: Date,
 ): Promise<Array<LoanInfo>> {
   const query = `
-  SELECT loan.*, book.title, book_copy.shelfID FROM dbo.loan 
+  SELECT loan.*, book.title, book.isbn, book_copy.shelfID FROM dbo.loan 
   WITH (READCOMMITTEDLOCK) 
-  INNER JOIN book ON book.id = loan.bookID INNER JOIN book_copy ON book_copy.id = loan.bookID AND book_copy.copyNumber = loan.copyNumber 
-  ${patronID ? "WHERE onLoanTo = @id" : ""} 
-  ${patronID && startDate ? "AND" : startDate ? "WHERE" : ""} ${startDate ? "loanDate >= @startDate" : ""} 
-  ${(patronID || startDate) && endDate ? "AND" : endDate ? "WHERE" : ""} ${endDate ? "loanDate <= @endDate" : ""}
+  INNER JOIN book ON book.id = loan.bookID INNER JOIN book_copy ON book_copy.id = loan.bookID AND book_copy.copyNumber = loan.copyNumber
+  WHERE returnDate IS NULL 
+  ${patronID ? "AND onLoanTo = @id" : ""} 
+  ${startDate ? "AND loanDate >= @startDate" : ""} 
+  ${endDate ? "AND loanDate <= @endDate" : ""}
   `;
 
   const pool = await getPool();
@@ -159,6 +174,7 @@ export async function getLoans(
   return result.recordset.map((record) => {
     return {
       bookId: record.bookID,
+      isbn: record.isbn,
       bookTitle: record.title,
       shelfID: record.shelfID,
       copyNumber: record.copyNumber,
@@ -174,12 +190,12 @@ export async function getLoans(
 // If no patronID is specified, all patron returns are included.
 // If no dates are specified, then no range is used.
 export async function getReturns(
-  patronID?: number,
+  patronID?: string,
   startDate?: Date,
   endDate?: Date,
 ): Promise<Array<LoanInfo>> {
   const query = `
-  SELECT loan.*, book.title, book_copy.shelfID FROM dbo.loan 
+  SELECT loan.*, book.title, book.isbn, book_copy.shelfID FROM dbo.loan 
   WITH (READCOMMITTEDLOCK) 
   INNER JOIN book ON book.id = loan.bookID INNER JOIN book_copy ON book_copy.id = loan.bookID AND book_copy.copyNumber = loan.copyNumber
   WHERE returnDate IS NOT NULL 
@@ -198,6 +214,7 @@ export async function getReturns(
   return result.recordset.map((record) => {
     return {
       bookId: record.bookID,
+      isbn: record.isbn,
       bookTitle: record.title,
       shelfID: record.shelfID,
       copyNumber: record.copyNumber,
@@ -213,12 +230,12 @@ export async function getReturns(
 // If no patronID is specified, all patron holds are included.
 // If no dates are specified, then no range is used.
 export async function getHolds(
-  patronID?: number,
+  patronID?: string,
   startDate?: Date,
   endDate?: Date,
 ): Promise<Array<HoldInfo>> {
   const query = `
-  SELECT hold.*, book.title, book_copy.shelfID FROM dbo.hold 
+  SELECT hold.*, book.title, book.isbn, book_copy.shelfID FROM dbo.hold 
   WITH (READCOMMITTEDLOCK) 
   INNER JOIN book ON book.id = hold.bookID INNER JOIN book_copy ON book_copy.id = hold.bookID AND book_copy.copyNumber = hold.copyNumber
   ${patronID ? "WHERE onHoldTo = @id" : ""} 
@@ -237,6 +254,7 @@ export async function getHolds(
   return result.recordset.map((record) => {
     return {
       bookId: record.bookID,
+      isbn: record.isbn,
       bookTitle: record.title,
       shelfID: record.shelfID,
       copyNumber: record.copyNumber,
@@ -295,7 +313,7 @@ export async function getAuthors(bookId: number): Promise<Array<AuthorInfo>> {
   });
 }
 
-export async function getAccountInfo(loginId: number): Promise<AccountInfo> {
+export async function getAccountInfo(loginId: string): Promise<AccountInfo> {
   const pool = await getPool();
   const result = await pool
     .request()

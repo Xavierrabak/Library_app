@@ -27,7 +27,7 @@ const tools = [
 export default function AdminDash() {
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-12">
-      <section className="mx-auto max-w-2xl rounded-2xl bg-white p-8 shadow-xl">
+      <section className="mx-auto max-w-3xl rounded-2xl bg-white p-8 shadow-xl">
         <p className="mb-2 text-sm font-semibold uppercase tracking-widest text-blue-600">
           Librarian Tools
         </p>
