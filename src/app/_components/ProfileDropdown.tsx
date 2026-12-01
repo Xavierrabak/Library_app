@@ -38,6 +38,13 @@ export function ProfileDropdown({ profile }: { profile: Profile | null }) {
 
   if (LOGGED_OUT_PATHS.includes(pathname)) return null;
 
+  const onLibrarianPage = pathname === "/AdminDash" || pathname.startsWith("/AdminDash/");
+
+  function switchView(href: string) {
+    setOpen(false);
+    router.push(href);
+  }
+
   async function logout() {
     setLoggingOut(true);
     await fetch("/api/session", { method: "DELETE" });
@@ -86,12 +93,22 @@ export function ProfileDropdown({ profile }: { profile: Profile | null }) {
               <p className="mt-1 text-xs uppercase tracking-wide text-slate-400">
                 {profile.accountType}
               </p>
+              {profile.accountType === "librarian" && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => switchView(onLibrarianPage ? "/UserDash" : "/AdminDash")}
+                  className="mt-4 w-full rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
+                >
+                  {onLibrarianPage ? "Switch to patron" : "Switch to librarian"}
+                </button>
+              )}
               <button
                 type="button"
                 role="menuitem"
                 onClick={() => void logout()}
                 disabled={loggingOut}
-                className="mt-4 w-full rounded-full bg-slate-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-900 disabled:opacity-60"
+                className={`${profile.accountType === "librarian" ? "mt-2" : "mt-4"} w-full rounded-full bg-slate-800 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-900 disabled:opacity-60`}
               >
                 Log out
               </button>
