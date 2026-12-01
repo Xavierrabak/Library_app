@@ -31,9 +31,25 @@ export default function AdminDash() {
         <p className="mb-2 text-sm font-semibold uppercase tracking-widest text-blue-600">
           Librarian Tools
         </p>
-        <h1 className="text-3xl font-bold text-slate-800">
-          Librarian Dashboard
-        </h1>
+        <div className="flex items-center justify-between gap-4">
+          <h1 className="text-3xl font-bold text-slate-800">
+            Librarian Dashboard
+          </h1>
+          <div className="flex shrink-0 gap-2">
+            <Link
+              href="/AdminDash/Users"
+              className="rounded-full bg-blue-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300"
+            >
+              Search for user
+            </Link>
+            <Link
+              href="/CreateAccount"
+              className="rounded-full bg-blue-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300"
+            >
+              Create a user
+            </Link>
+          </div>
+        </div>
         <ul className="mt-6 grid gap-3 sm:grid-cols-4">
           {tools.map((tool) => (
             <li key={tool.href}>

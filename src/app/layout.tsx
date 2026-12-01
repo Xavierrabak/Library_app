@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import { ProfileMenu } from "./_components/ProfileMenu";
+import { SessionGuard } from "./_components/SessionGuard";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} ${myCustomFont.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
+        <SessionGuard />
         <Suspense fallback={null}>
           <ProfileMenu />
         </Suspense>

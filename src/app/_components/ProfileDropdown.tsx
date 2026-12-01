@@ -11,7 +11,7 @@ interface Profile {
 }
 
 // Pages shown before anyone is signed in don't get a profile menu.
-const LOGGED_OUT_PATHS = ["/", "/CreateAccount", "/ForgotPassword"];
+const LOGGED_OUT_PATHS = ["/", "/ForgotPassword"];
 
 export function ProfileDropdown({ profile }: { profile: Profile | null }) {
   const pathname = usePathname();
@@ -38,7 +38,10 @@ export function ProfileDropdown({ profile }: { profile: Profile | null }) {
 
   if (LOGGED_OUT_PATHS.includes(pathname)) return null;
 
-  const onLibrarianPage = pathname === "/AdminDash" || pathname.startsWith("/AdminDash/");
+  const onLibrarianPage =
+    pathname === "/AdminDash" ||
+    pathname.startsWith("/AdminDash/") ||
+    pathname === "/CreateAccount";
 
   function switchView(href: string) {
     setOpen(false);

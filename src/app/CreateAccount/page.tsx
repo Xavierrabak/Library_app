@@ -1,47 +1,18 @@
 import Link from "next/link";
+import { CreateAccountForm } from "./CreateAccountForm";
 
 export default function CreateAccount() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
-      <section className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
-        <h1 className="mb-2 text-3xl font-bold text-slate-800">Create account</h1>
-        <p className="mb-6 text-slate-600">Set up your library account.</p>
-
-        <form className="space-y-4">
-          <input
-            aria-label="Username"
-            name="username"
-            type="text"
-            placeholder="Username"
-            required
-            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-yellow-600 focus:ring-2 focus:ring-yellow-200"
-          />
-          <input
-            aria-label="Email address"
-            name="email"
-            type="email"
-            placeholder="Email address"
-            required
-            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-yellow-600 focus:ring-2 focus:ring-yellow-200"
-          />
-          <input
-            aria-label="Password"
-            name="password"
-            type="password"
-            placeholder="Password"
-            required
-            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-yellow-600 focus:ring-2 focus:ring-yellow-200"
-          />
-          <button
-            type="submit"
-            className="w-full rounded-full bg-yellow-600 px-8 py-3 font-semibold text-white hover:bg-yellow-700"
-          >
-            Create account
-          </button>
-        </form>
-
-        <Link href="/" className="mt-6 block text-center text-sm text-blue-700 hover:underline">
-          Back to login
+    <main className="min-h-screen bg-slate-100 px-4 py-12">
+      <section className="mx-auto max-w-lg rounded-2xl bg-white p-8 shadow-xl">
+        <p className="mb-2 text-sm font-semibold uppercase tracking-widest text-blue-600">
+          Librarian Tools
+        </p>
+        <h1 className="text-3xl font-bold text-slate-800">Create a user</h1>
+        <p className="mt-2 text-slate-600">Add a new patron or librarian account.</p>
+        <CreateAccountForm />
+        <Link href="/AdminDash" className="mt-8 inline-block text-sm text-blue-600 hover:underline">
+          Back to dashboard
         </Link>
       </section>
     </main>
