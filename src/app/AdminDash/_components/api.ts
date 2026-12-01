@@ -6,7 +6,7 @@ export interface ApiResult {
 
 export async function callApi(
   url: string,
-  method: "GET" | "POST" | "DELETE",
+  method: "GET" | "POST" | "DELETE" | "PATCH",
   body?: unknown,
 ): Promise<ApiResult> {
   try {
