@@ -3,6 +3,7 @@ import { getPool, sql, withTransaction } from "./db";
 import { requireLibrarian } from "./auth";
 import { ServiceError } from "./errors";
 import { requireText } from "./validation";
+import { MAX_ACCOUNT_FINE } from "./config";
 import { MIN_PASSWORD_LENGTH } from "./session";
 
 export interface NewAccountInput {
@@ -154,8 +155,17 @@ export async function updateAccount(
   const address = requireText(input.address, "Address", 150);
   const fines =
     typeof input.fines === "string" && input.fines.trim() !== "" ? Number(input.fines) : input.fines;
-  if (typeof fines !== "number" || !Number.isInteger(fines) || fines < 0 || fines > 1_000_000) {
-    throw new ServiceError("INVALID_INPUT", "Fines must be a whole number of dollars, 0 or more.");
+  if (
+    typeof fines !== "number" ||
+    !Number.isFinite(fines) ||
+    fines < 0 ||
+    fines > MAX_ACCOUNT_FINE ||
+    Math.round(fines * 100) / 100 !== fines
+  ) {
+    throw new ServiceError(
+      "INVALID_INPUT",
+      `Fines must be an amount from $0 to $${MAX_ACCOUNT_FINE.toFixed(2)}, with at most 2 decimal places.`,
+    );
   }
   if (input.accountType !== "patron" && input.accountType !== "librarian") {
     throw new ServiceError("INVALID_INPUT", "Choose an account type: patron or librarian.");
@@ -186,7 +196,7 @@ export async function updateAccount(
     .input("id", sql.VarChar(100), loginId)
     .input("name", sql.NVarChar(sql.MAX), name)
     .input("address", sql.VarChar(150), address)
-    .input("fines", sql.Int, fines)
+    .input("fines", sql.Decimal(6, 2), fines)
     .input("type", sql.NVarChar(255), input.accountType)
     .input("pw", sql.VarChar(100), password)
     .query(
@@ -223,7 +233,7 @@ export async function deleteAccount(actor: string | null, loginId: string): Prom
       );
     const { loans, holds } = open.recordset[0] as { loans: number; holds: number };
     const reasons: string[] = [];
-    if (row.fines > 0) reasons.push(`$${row.fines} in unpaid fines`);
+    if (row.fines > 0) reasons.push(`$${Number(row.fines).toFixed(2)} in unpaid fines`);
     if (loans > 0) reasons.push(`${loans} book${loans === 1 ? "" : "s"} on loan`);
     if (holds > 0) reasons.push(`${holds} hold${holds === 1 ? "" : "s"}`);
     if (reasons.length) {

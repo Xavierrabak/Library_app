@@ -1,27 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
+import { getBookByTitle } from "@/lib/bookSearch";
 import BookActions from "./BookActions";
-
-const books = [
-  {
-    title: "The Midnight Library",
-    author: "Matt Haig",
-    category: "Fiction",
-    description: "A novel about the possibilities found between life and death.",
-  },
-  {
-    title: "Atomic Habits",
-    author: "James Clear",
-    category: "Self-help",
-    description: "A practical guide to building good habits and breaking bad ones.",
-  },
-  {
-    title: "Project Hail Mary",
-    author: "Andy Weir",
-    category: "Science Fiction",
-    description: "A science-fiction adventure about one astronaut's mission to save humanity.",
-  },
-];
+import { StatusBadges } from "../StatusBadges";
 
 type BookPageProps = {
   params: Promise<{ title: string }>;
@@ -38,10 +20,9 @@ export default function BookPage({ params }: BookPageProps) {
 }
 
 async function BookContent({ params }: BookPageProps) {
+  await connection();
   const { title } = await params;
-  const book = books.find(
-    (item) => item.title === decodeURIComponent(title),
-  );
+  const book = await getBookByTitle(decodeURIComponent(title));
 
   if (!book) {
     return (
@@ -60,15 +41,39 @@ async function BookContent({ params }: BookPageProps) {
     <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-12">
       <section className="w-full max-w-lg rounded-2xl bg-white p-8 shadow-xl">
         <Link href="/Search" className="text-sm font-medium text-blue-700 hover:underline">
-          ← Back to book search
+          &larr; Back to book search
         </Link>
 
         <p className="mt-8 text-sm font-semibold uppercase tracking-wide text-blue-600">
-          {book.category}
+          {book.genre}
         </p>
         <h1 className="mt-2 text-3xl font-bold text-slate-800">{book.title}</h1>
-        <p className="mt-2 text-slate-600">by {book.author}</p>
-        <p className="mt-6 text-slate-700">{book.description}</p>
+        <p className="mt-2 text-slate-600">
+          {book.authors.length ? `by ${book.authors.join(", ")}` : "Author unknown"}
+        </p>
+        <dl className="mt-4 space-y-1 text-sm text-slate-600">
+          {book.series && (
+            <div>
+              <dt className="inline font-medium text-slate-700">Series: </dt>
+              <dd className="inline">{book.series}</dd>
+            </div>
+          )}
+          {book.year && (
+            <div>
+              <dt className="inline font-medium text-slate-700">Published: </dt>
+              <dd className="inline">{book.year}</dd>
+            </div>
+          )}
+          {book.isbn && (
+            <div>
+              <dt className="inline font-medium text-slate-700">ISBN: </dt>
+              <dd className="inline">{book.isbn}</dd>
+            </div>
+          )}
+        </dl>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <StatusBadges book={book} />
+        </div>
 
         <BookActions title={book.title} />
       </section>

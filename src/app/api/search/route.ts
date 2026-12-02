@@ -1,74 +1,51 @@
 import { NextRequest, NextResponse } from "next/server";
-import { searchCatalog } from "@/lib/catalog";
+import { BOOK_STATUS_FILTERS, type BookStatusFilter, listGenres, searchBooks } from "@/lib/bookSearch";
+
+function parseYear(value: string | null): number | undefined | "invalid" {
+  if (!value) return undefined;
+  const year = Number(value);
+  return Number.isInteger(year) && year >= 1 && year <= 9999 ? year : "invalid";
+}
 
 export async function GET(request: NextRequest) {
   try {
     const params = request.nextUrl.searchParams;
+    const startYear = parseYear(params.get("startYear"));
+    const endYear = parseYear(params.get("endYear"));
+    const statusParam = params.get("status") ?? "";
+    const status = (BOOK_STATUS_FILTERS as readonly string[]).includes(statusParam)
+      ? (statusParam as BookStatusFilter)
+      : undefined;
 
-    const query = (params.get("query") ?? "")
-      .trim()
-      .toLowerCase();
-
-    const title = params.get("title") ?? "";
-    const author = params.get("author") ?? "";
-    const isbn = params.get("isbn") ?? "";
-    const genre = params.get("genre") ?? "";
-
-    const start = params.get("startYear");
-    const end = params.get("endYear");
-
-    const startYear = start ? Number(start) : undefined;
-    const endYear = end ? Number(end) : undefined;
-
-    if (
-      (startYear !== undefined &&
-        (!Number.isInteger(startYear) ||
-          startYear < 1 ||
-          startYear > 9999)) ||
-      (endYear !== undefined &&
-        (!Number.isInteger(endYear) ||
-          endYear < 1 ||
-          endYear > 9999)) ||
-      (startYear !== undefined &&
-        endYear !== undefined &&
-        startYear > endYear)
-    ) {
-      return NextResponse.json(
-        { error: "Invalid publication year range." },
-        { status: 400 }
-      );
+    if (statusParam && statusParam !== "All" && !status) {
+      return NextResponse.json({ error: "Unknown status filter." }, { status: 400 });
     }
 
-    const books = await searchCatalog(
-      title,
-      author,
-      startYear,
-      endYear,
-      isbn
-    );
+    if (
+      startYear === "invalid" ||
+      endYear === "invalid" ||
+      (startYear !== undefined && endYear !== undefined && startYear > endYear)
+    ) {
+      return NextResponse.json({ error: "Invalid publication year range." }, { status: 400 });
+    }
 
-    const results = books.filter((book) => {
-      const matchesQuery =
-        book.title.toLowerCase().includes(query) ||
-        book.authors.some((name) =>
-          name.toLowerCase().includes(query)
-        ) ||
-        (book.isbn ?? "").includes(query);
+    const [{ total, books }, genres] = await Promise.all([
+      searchBooks({
+        query: params.get("query") ?? "",
+        title: params.get("title") ?? "",
+        author: params.get("author") ?? "",
+        isbn: params.get("isbn") ?? "",
+        genre: params.get("genre") ?? "",
+        status,
+        startYear,
+        endYear,
+      }),
+      listGenres(),
+    ]);
 
-      const matchesGenre =
-        !genre || genre === "All" || book.genre === genre;
-
-      return matchesQuery && matchesGenre;
-    });
-
-    return NextResponse.json(results);
-
+    return NextResponse.json({ total, books, genres });
   } catch (error) {
     console.error("Catalog search error:", error);
-
-    return NextResponse.json(
-      { error: "Unable to search the catalog." },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Unable to search the catalog." }, { status: 500 });
   }
 }

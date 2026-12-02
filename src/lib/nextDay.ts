@@ -3,6 +3,7 @@ import { getPool, sql, withTransaction } from "./db";
 import {
   FINE_PER_OVERDUE_DAY,
   HOLD_PERIOD_DAYS,
+  MAX_ACCOUNT_FINE,
   MAX_LOAN_FINE,
 } from "./config";
 import { requireLibrarian } from "./auth";
@@ -83,6 +84,7 @@ export async function runNextDay(
         .input("date", sql.VarChar(10), date)
         .input("rate", sql.Decimal(6, 2), FINE_PER_OVERDUE_DAY)
         .input("cap", sql.Decimal(6, 2), MAX_LOAN_FINE)
+        .input("maxTotal", sql.Decimal(6, 2), MAX_ACCOUNT_FINE)
         .query(
           `SELECT l.bookID, l.copyNumber, l.onLoanTo,
                   CAST(ISNULL(l.fines, 0) AS decimal(6, 2)) AS oldFine,
@@ -94,9 +96,9 @@ export async function runNextDay(
            WHERE l.returnDate IS NULL AND l.dueDate < ${DATE_SQL}
              ${scopeClause("l.bookID", options.restrictToBookIds)};
 
-           UPDATE a SET a.fines = a.fines + d.delta
+           UPDATE a SET a.fines = CASE WHEN a.fines + d.delta > @maxTotal THEN @maxTotal ELSE a.fines + d.delta END
            FROM dbo.account a
-           JOIN (SELECT onLoanTo, CAST(ROUND(SUM(newFine - oldFine), 0) AS int) AS delta
+           JOIN (SELECT onLoanTo, CAST(SUM(newFine - oldFine) AS decimal(6, 2)) AS delta
                  FROM #overdue WHERE newFine <> oldFine GROUP BY onLoanTo) d
              ON d.onLoanTo = a.loginID;
 

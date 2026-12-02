@@ -122,14 +122,14 @@ describe("Search and edit accounts", () => {
     await updateAccount(librarian, input.loginId, {
       name: "Renamed Person",
       address: "9 New Road",
-      fines: "4",
+      fines: "4.25",
       accountType: "patron",
       password: "",
     });
     expect(await row(input.loginId)).toMatchObject({
       name: "Renamed Person",
       address: "9 New Road",
-      fines: 4,
+      fines: 4.25,
       password: "password123",
     });
 
@@ -151,7 +151,8 @@ describe("Search and edit accounts", () => {
     for (const bad of [
       { ...ok, name: " " },
       { ...ok, fines: -1 },
-      { ...ok, fines: 1.5 },
+      { ...ok, fines: 100 },
+      { ...ok, fines: 1.234 },
       { ...ok, accountType: "admin" },
       { ...ok, password: "short" },
     ]) {
