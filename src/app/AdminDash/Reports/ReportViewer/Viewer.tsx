@@ -1,10 +1,10 @@
 "use client";
 
 import { AccountTable } from "@/app/_components/AccountTable";
+import type { ReportInfo } from "@/lib/reports";
 import { HoldTable } from "../../../_components/HoldTable";
 import { LoanTable } from "../../../_components/LoanTable";
 import { ReturnTable } from "../../../_components/ReturnTable";
-import type { ReportInfo } from "@/lib/reports";
 import { ShelfTable } from "./ShelfTable";
 
 export function ReportViewer({
@@ -65,7 +65,7 @@ export function ReportViewer({
         </div>
       )}
       {props.reportData.reportType == "shelf" && (
-        <div className="mt-8 space-y-6 w-full rounded-2xl bg-white p-6 shadow-md print-remove-shadow">
+        <div className="mt-8 space-y-6 w-full rounded-2xl bg-white p-6 shadow-md print-remove-shadow text-slate-500">
           <ShelfTable booksOnShelf={props.reportData.booksOnShelf} />
         </div>
       )}

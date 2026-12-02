@@ -23,7 +23,7 @@ export function AccountTable(props: { accountInfo?: AccountInfo }) {
       </div>
     </>
   ) : (
-    <div className="h-24 w-lg flex justify-center items-center p-6 rounded-lg border border-dashed border-slate-300">
+    <div className="h-24 w-full flex justify-center items-center p-6 rounded-lg border border-dashed border-slate-300">
       <p className="text-sm">No Account Info.</p>
     </div>
   );
