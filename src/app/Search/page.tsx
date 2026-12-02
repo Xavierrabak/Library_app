@@ -69,6 +69,12 @@ export default function Search() {
     <main className="min-h-screen bg-slate-100 px-4 py-12">
       <section className="mx-auto max-w-5xl">
         <div className="rounded-2xl bg-blue-700 p-8 text-white shadow-xl">
+          <Link
+            href="/UserDash"
+            className="mb-6 inline-block text-sm font-medium text-blue-100 hover:text-white hover:underline"
+          >
+            &larr; Back to main menu
+          </Link>
           <p className="mb-2 text-sm font-semibold uppercase tracking-widest text-blue-200">
             Library Collection
           </p>

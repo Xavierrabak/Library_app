@@ -13,6 +13,7 @@ export interface BookCopyInfo {
   series?: string;
   releaseYear?: string;
   authors?: Array<AuthorInfo>;
+  status: string;
 }
 
 export interface AuthorInfo {
@@ -162,7 +163,8 @@ export async function getLoans(
   WHERE returnDate IS NULL 
   ${patronID ? "AND onLoanTo = @id" : ""} 
   ${startDate ? "AND loanDate >= @startDate" : ""} 
-  ${endDate ? "AND loanDate <= @endDate" : ""}
+  ${endDate ? "AND loanDate <= @endDate" : ""} 
+  ORDER BY loan.dueDate DESC
   `;
 
   const pool = await getPool();
@@ -204,7 +206,8 @@ export async function getReturns(
   WHERE returnDate IS NOT NULL 
   ${patronID ? "AND onLoanTo = @id" : ""} 
   ${startDate ? "AND returnDate >= @startDate" : ""} 
-  ${endDate ? "AND returnDate <= @endDate" : ""}
+  ${endDate ? "AND returnDate <= @endDate" : ""} 
+  ORDER BY loan.returnDate DESC
   `;
   const pool = await getPool();
   const result = await pool
@@ -243,7 +246,8 @@ export async function getHolds(
   INNER JOIN book ON book.id = hold.bookID INNER JOIN book_copy ON book_copy.id = hold.bookID AND book_copy.copyNumber = hold.copyNumber
   ${patronID ? "WHERE onHoldTo = @id" : ""} 
   ${patronID && startDate ? "AND" : startDate ? "WHERE" : ""} ${startDate ? "holdDate >= @startDate" : ""} 
-  ${(patronID || startDate) && endDate ? "AND" : endDate ? "WHERE" : ""} ${endDate ? "holdDate <= @endDate" : ""}
+  ${(patronID || startDate) && endDate ? "AND" : endDate ? "WHERE" : ""} ${endDate ? "holdDate <= @endDate" : ""} 
+  ORDER BY hold.expirationDate DESC
   `;
 
   const pool = await getPool();
@@ -279,7 +283,8 @@ export async function getBooksOnShelf(
       `SELECT book_copy.id, book.isbn, book.title, book.genre, book.series, book.releaseYear, book_copy.copyNumber, book_copy.status FROM book_copy
       WITH (READCOMMITTEDLOCK) 
       INNER JOIN book ON book_copy.id = book.id 
-      WHERE shelfID = @id`,
+      WHERE shelfID = @id
+      ORDER BY book.title DESC`,
     );
 
   return await Promise.all(
@@ -294,6 +299,7 @@ export async function getBooksOnShelf(
         series: record.series ?? "None",
         releaseYear: record.releaseYear?.toString() ?? "Unknown",
         authors: await getAuthors(record.id),
+        status: record.status,
       };
     }),
   );
@@ -305,7 +311,12 @@ export async function getAuthors(bookId: number): Promise<Array<AuthorInfo>> {
     .request()
     .input("id", sql.Int, bookId)
     .query(
-      "SELECT author.id, author.name, book.title FROM book_author WITH (READCOMMITTEDLOCK) INNER JOIN author ON book_author.authorID = author.id INNER JOIN book ON book_author.bookID = book.id WHERE bookID = @id",
+      `SELECT author.id, author.name, book.title FROM book_author 
+      WITH (READCOMMITTEDLOCK) 
+      INNER JOIN author ON book_author.authorID = author.id 
+      INNER JOIN book ON book_author.bookID = book.id 
+      WHERE bookID = @id 
+      ORDER BY author.name`,
     );
 
   return result.recordset.map((record) => {

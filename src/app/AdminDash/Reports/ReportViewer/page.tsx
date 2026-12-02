@@ -102,7 +102,7 @@ async function ReportContent({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
       <div className="rounded-2xl bg-white p-8 shadow-xl print-remove-shadow">
-        <div className="flex justify-between items-center ">
+        <div className="flex justify-between items-center gap-10">
           <h1 className="text-3xl font-bold text-slate-800">{label} Report</h1>
           <PrintButton />
         </div>

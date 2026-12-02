@@ -13,6 +13,11 @@ export function LoanTable(props: {
         <tr className="bg-slate-200">
           <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
             <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
+              Book ID
+            </p>
+          </th>
+          <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50">
+            <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
               ISBN
             </p>
           </th>
@@ -70,6 +75,11 @@ export function LoanTable(props: {
           >
             <td className="p-4 border-b border-blue-gray-50">
               <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
+                {loan.bookId}
+              </p>
+            </td>
+            <td className="p-4 border-b border-blue-gray-50">
+              <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
                 {loan.isbn}
               </p>
             </td>
@@ -120,7 +130,7 @@ export function LoanTable(props: {
       </tbody>
     </table>
   ) : (
-    <div className="h-24 w-lg flex justify-center items-center p-6 rounded-lg border border-dashed border-slate-300">
+    <div className="h-24 w-full flex justify-center items-center p-6 rounded-lg border border-dashed border-slate-300">
       <p className="text-sm">No loans found.</p>
     </div>
   );
