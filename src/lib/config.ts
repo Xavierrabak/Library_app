@@ -5,6 +5,8 @@ export const HOLD_PERIOD_DAYS = 3;
 // The submissions don't state a fine rate; change here if the team picks another.
 export const FINE_PER_OVERDUE_DAY = 1;
 export const MAX_LOAN_FINE = 99.99;
+// account.fines is DECIMAL(4,2), so a patron's total can never exceed this.
+export const MAX_ACCOUNT_FINE = 99.99;
 
 export const COPY_STATUS = {
   onShelf: "onShelf",

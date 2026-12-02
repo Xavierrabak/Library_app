@@ -67,6 +67,16 @@ export default function AdminDash() {
             </li>
           ))}
         </ul>
+        <Link
+          href="/AdminDash/ReturnBook"
+          className="mt-10 block rounded-xl border border-blue-600 bg-blue-600 p-6 text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300"
+        >
+          <span className="block text-xl font-semibold">Return a book</span>
+          <span className="mt-1 block text-sm text-blue-100">
+            Find a checked-out book and mark it returned. Overdue fines and waiting holds are
+            handled automatically.
+          </span>
+        </Link>
         <NextDayPanel />
       </section>
     </main>

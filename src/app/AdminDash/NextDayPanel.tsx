@@ -30,7 +30,7 @@ export function NextDayPanel() {
   }
 
   return (
-    <div className="mt-10 rounded-xl border border-slate-200 p-6">
+    <div className="mt-6 rounded-xl border border-slate-200 p-6">
       <h2 className="text-xl font-semibold text-slate-800">Next-day update</h2>
       <p className="mt-1 text-sm text-slate-600">
         Applies overdue fines and expires old holds for the chosen date. Each date can only be

@@ -118,7 +118,7 @@ export function UserSearch() {
                     account.fines > 0 ? "bg-red-100 text-red-800" : "bg-green-100 text-green-800"
                   }`}
                 >
-                  {account.fines > 0 ? `Owes $${account.fines}` : "No unpaid fines"}
+                  {account.fines > 0 ? `Owes $${account.fines.toFixed(2)}` : "No unpaid fines"}
                 </span>
               </Link>
               {confirming === account.loginId ? (

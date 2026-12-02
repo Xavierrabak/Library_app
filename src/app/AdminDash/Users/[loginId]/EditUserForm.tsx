@@ -81,7 +81,7 @@ export function EditUserForm({ loginId }: { loginId: string }) {
           </select>
         </Field>
         <Field id="fines" label="Unpaid fines ($)">
-          <input id="fines" type="number" min="0" step="1" value={fines} onChange={(e) => setFines(e.target.value)} required className={inputClass} />
+          <input id="fines" type="number" min="0" max="99.99" step="0.01" value={fines} onChange={(e) => setFines(e.target.value)} required className={inputClass} />
         </Field>
       </div>
       <Field id="password" label="New password (leave blank to keep the current one)">

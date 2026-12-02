@@ -3,6 +3,7 @@ import { requireLibrarian } from "./auth";
 import {
   COPY_STATUS,
   FINE_PER_OVERDUE_DAY,
+  MAX_ACCOUNT_FINE,
   MAX_LOAN_FINE,
   MAX_SHELF_CAPACITY,
   resolveCopyStatus,
@@ -500,7 +501,7 @@ export async function returnCopy(
       .input("b", sql.Int, ref.bookId)
       .input("c", sql.Int, ref.copyNumber)
       .input("d", sql.VarChar(10), returnDate)
-      .input("fine", sql.Decimal(4, 2), newFine)
+      .input("fine", sql.Decimal(6, 2), newFine)
       .query(
         "UPDATE dbo.loan SET returnDate = CONVERT(date, @d, 23), fines = @fine WHERE bookID = @b AND copyNumber = @c",
       );
@@ -508,9 +509,11 @@ export async function returnCopy(
       await tx
         .request()
         .input("who", sql.VarChar(100), onLoanTo)
-        .input("delta", sql.Int, Math.round(newFine - oldFine))
+        .input("delta", sql.Decimal(6, 2), Math.round((newFine - oldFine) * 100) / 100)
+        .input("max", sql.Decimal(6, 2), MAX_ACCOUNT_FINE)
         .query(
-          "UPDATE dbo.account SET fines = fines + @delta WHERE loginID = @who",
+          `UPDATE dbo.account SET fines = CASE WHEN fines + @delta > @max THEN @max ELSE fines + @delta END
+           WHERE loginID = @who`,
         );
     }
 
