@@ -40,6 +40,15 @@ async function row(loginId: string) {
   return r.recordset[0];
 }
 
+async function setFines(loginId: string, fines: number) {
+  const pool = await getPool();
+  await pool
+    .request()
+    .input("id", sql.VarChar(100), loginId)
+    .input("f", sql.Decimal(6, 2), fines)
+    .query("UPDATE dbo.account SET fines = @f WHERE loginID = @id");
+}
+
 describe("Create account", () => {
   it("lets a librarian create a patron with a zero balance", async () => {
     const input = valid();
@@ -118,6 +127,7 @@ describe("Search and edit accounts", () => {
   it("updates details, keeps the password when blank, and changes it when given", async () => {
     const input = valid();
     await createAccount(librarian, input);
+    await setFines(input.loginId, 9);
 
     await updateAccount(librarian, input.loginId, {
       name: "Renamed Person",
@@ -141,6 +151,28 @@ describe("Search and edit accounts", () => {
       password: "brandnew123",
     });
     expect(await row(input.loginId)).toMatchObject({ password: "brandnew123", accountType: "librarian", fines: 0 });
+  });
+
+  it("lets a librarian reduce or clear a fine but never increase it", async () => {
+    const input = valid();
+    await createAccount(librarian, input);
+    await setFines(input.loginId, 6);
+    const edit = (fines: number | string) =>
+      updateAccount(librarian, input.loginId, { name: "Same", address: "1 St", fines, accountType: "patron" });
+
+    await expect(edit(6.01)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    await expect(edit("50")).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect((await row(input.loginId)).fines).toBe(6);
+
+    await edit(6); // unchanged is fine
+    await edit(2.5);
+    expect((await row(input.loginId)).fines).toBe(2.5);
+    await expect(edit(2.51)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+
+    await edit(0);
+    expect((await row(input.loginId)).fines).toBe(0);
+    await expect(edit(0.01)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+    expect((await row(input.loginId)).fines).toBe(0);
   });
 
   it("rejects invalid edits without changing the account", async () => {

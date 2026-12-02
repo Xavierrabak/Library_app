@@ -81,7 +81,35 @@ export function EditUserForm({ loginId }: { loginId: string }) {
           </select>
         </Field>
         <Field id="fines" label="Unpaid fines ($)">
-          <input id="fines" type="number" min="0" max="99.99" step="0.01" value={fines} onChange={(e) => setFines(e.target.value)} required className={inputClass} />
+          <input
+            id="fines"
+            type="number"
+            min="0"
+            max={account.fines}
+            step="0.01"
+            value={fines}
+            onChange={(e) => setFines(e.target.value)}
+            disabled={account.fines === 0}
+            required
+            className={`${inputClass} ${account.fines === 0 ? "bg-slate-100" : ""}`}
+          />
+          <p className="mt-1 text-xs text-slate-500">
+            {account.fines === 0 ? (
+              "No fines owed."
+            ) : (
+              <>
+                Currently ${account.fines.toFixed(2)}. You can lower or clear a fine, but not raise
+                it.{" "}
+                <button
+                  type="button"
+                  onClick={() => setFines("0")}
+                  className="cursor-pointer font-semibold text-blue-600 hover:underline"
+                >
+                  Clear fine
+                </button>
+              </>
+            )}
+          </p>
         </Field>
       </div>
       <Field id="password" label="New password (leave blank to keep the current one)">
