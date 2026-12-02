@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AccountTable } from "../_components/AccountTable";
 import { HoldTable } from "../_components/HoldTable";
 import { LoanTable } from "../_components/LoanTable";
@@ -46,6 +46,16 @@ export function AccountOverview({
     null,
   );
   const owed = Number(report.accountInfo?.fines ?? 0);
+
+  // Next.js keeps this page mounted (hidden) after you navigate away, so without this the last
+  // message, or an open modal, would still be there when you come back.
+  useEffect(
+    () => () => {
+      setMessage(null);
+      setPaying(null);
+    },
+    [],
+  );
 
   async function renew(loan: LoanInfo) {
     setBusy(true);
