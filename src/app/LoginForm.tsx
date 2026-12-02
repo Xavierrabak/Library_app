@@ -14,7 +14,8 @@ export function LoginForm() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setBusy(true);
     setError("");
     try {
@@ -31,6 +32,9 @@ export function LoginForm() {
         setError(data.error ?? "Could not sign in.");
         return;
       }
+      // The login page stays mounted in the background after signing in, so clear it now or the
+      // credentials would still be there when the user logs out.
+      formElement.reset();
       router.push(data.accountType === "librarian" ? "/AdminDash" : "/UserDash");
       router.refresh();
     } catch {
