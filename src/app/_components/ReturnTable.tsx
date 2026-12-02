@@ -1,4 +1,9 @@
-export function ReturnTable(props: any) {
+import type { LoanInfo } from "@/lib/reports";
+
+export function ReturnTable(props: {
+  returns: LoanInfo[];
+  includeActorID?: boolean;
+}) {
   return props.returns.length != 0 ? (
     <table className="w-full text-left table-auto min-w-max">
       <thead>
@@ -53,7 +58,7 @@ export function ReturnTable(props: any) {
         </tr>
       </thead>
       <tbody>
-        {props.returns.map((loan: any) => (
+        {props.returns.map((loan) => (
           <tr
             className="even:bg-slate-100"
             key={`${loan.bookId}-${loan.copyNumber}`}

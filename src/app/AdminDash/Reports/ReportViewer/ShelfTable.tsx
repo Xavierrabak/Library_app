@@ -1,4 +1,6 @@
-export function ShelfTable(props: any) {
+import type { BookCopyInfo } from "@/lib/reports";
+
+export function ShelfTable(props: { booksOnShelf: BookCopyInfo[] }) {
   return props.booksOnShelf.length != 0 ? (
     <table className="w-full text-left table-auto min-w-max">
       <thead>
@@ -46,7 +48,7 @@ export function ShelfTable(props: any) {
         </tr>
       </thead>
       <tbody>
-        {props.booksOnShelf.map((book: any) => (
+        {props.booksOnShelf.map((book) => (
           <tr key={`${book.bookId}-${book.copyNumber}`}>
             <td className="p-4 border-b border-blue-gray-50">
               <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
@@ -85,7 +87,7 @@ export function ShelfTable(props: any) {
             </td>
             <td className="p-4 border-b border-blue-gray-50">
               <p className="block font-sans text-sm antialiased font-normal leading-normal text-blue-gray-900">
-                {book.authors.map((author: any) => author.name).join(", ")}
+                {(book.authors ?? []).map((author) => author.name).join(", ")}
               </p>
             </td>
           </tr>

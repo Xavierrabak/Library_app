@@ -13,24 +13,23 @@ enum ReportType {
   shelf = "Books on Shelf",
 }
 
-const REPORTS_NEEDING_DATE = [
-  ReportType.loans,
-  ReportType.holds,
-  ReportType.returns,
+type ReportKey = keyof typeof ReportType;
+
+// The dropdown stores the enum key (e.g. "loans"); the enum value is only the display label.
+const REPORTS_NEEDING_DATE: ReportKey[] = ["loans", "holds", "returns"];
+
+const REPORTS_NEEDING_PATRON_ID: ReportKey[] = [
+  "loans",
+  "holds",
+  "returns",
+  "patronOverview",
 ];
 
-const REPORTS_NEEDING_PATRON_ID = [
-  ReportType.loans,
-  ReportType.holds,
-  ReportType.returns,
-  ReportType.patronOverview,
-];
-
-const REPORTS_NEEDING_SHELF_ID = [ReportType.shelf];
+const REPORTS_NEEDING_SHELF_ID: ReportKey[] = ["shelf"];
 
 export function ReportForm() {
   const [reportType, setReportType] = useState<
-    ReportType | "DEFAULT" | undefined
+    ReportKey | "DEFAULT" | undefined
   >();
   const [startDate, setStartDate] = useState<string | undefined>("");
   const [endDate, setEndDate] = useState<string | undefined>("");
@@ -42,12 +41,11 @@ export function ReportForm() {
   const [busy, setBusy] = useState(false);
   const router = useRouter();
 
+  const isIn = (list: ReportKey[]) =>
+    !!reportType && reportType !== "DEFAULT" && list.includes(reportType);
+
   async function generateReport() {
-    if (
-      !reportType ||
-      (REPORTS_NEEDING_SHELF_ID.includes(ReportType[reportType]) && !shelfID) ||
-      busy
-    )
+    if (!reportType || (isIn(REPORTS_NEEDING_SHELF_ID) && !shelfID) || busy)
       return;
     setBusy(true);
 
@@ -92,7 +90,7 @@ export function ReportForm() {
           defaultValue="DEFAULT"
           value={reportType}
           onChange={(event) => {
-            setReportType(event.target.value as unknown as ReportType);
+            setReportType(event.target.value as ReportKey);
             reset(false);
           }}
           className={inputClass}
@@ -100,18 +98,14 @@ export function ReportForm() {
           <option className="hidden" disabled value="DEFAULT">
             Select a Report Type
           </option>
-          {(Object.keys(ReportType) as Array<keyof typeof ReportType>).map(
-            (reportType) => (
-              <option key={reportType} value={reportType}>
-                {ReportType[reportType]}
-              </option>
-            ),
-          )}
+          {(Object.keys(ReportType) as ReportKey[]).map((key) => (
+            <option key={key} value={key}>
+              {ReportType[key]}
+            </option>
+          ))}
         </select>
       </div>
-      {REPORTS_NEEDING_DATE.includes(
-        ReportType[reportType as unknown as ReportType],
-      ) && (
+      {isIn(REPORTS_NEEDING_DATE) && (
         <div>
           <label
             htmlFor="date-range"
@@ -137,7 +131,7 @@ export function ReportForm() {
           </div>
         </div>
       )}
-      {REPORTS_NEEDING_PATRON_ID.includes(ReportType[reportType]) && (
+      {isIn(REPORTS_NEEDING_PATRON_ID) && (
         <div>
           <label
             htmlFor="patron-id"
@@ -156,7 +150,7 @@ export function ReportForm() {
           />
         </div>
       )}
-      {REPORTS_NEEDING_SHELF_ID.includes(ReportType[reportType]) && (
+      {isIn(REPORTS_NEEDING_SHELF_ID) && (
         <div>
           <label
             htmlFor="shelf-id"
@@ -179,9 +173,8 @@ export function ReportForm() {
         disabled={
           !reportType ||
           (!patronID && reportType == "patronOverview") ||
-          (startDate && endDate && !(startDate <= endDate)) ||
-          (REPORTS_NEEDING_SHELF_ID.includes(ReportType[reportType]) &&
-            !shelfID) ||
+          !!(startDate && endDate && !(startDate <= endDate)) ||
+          (isIn(REPORTS_NEEDING_SHELF_ID) && !shelfID) ||
           busy
         }
         className={`w-full ${buttonClass}`}
