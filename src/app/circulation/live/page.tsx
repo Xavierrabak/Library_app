@@ -104,7 +104,7 @@ export default function LiveCirculationPage() {
       </section>
 
       <section style={box}>
-        <h3>Books (first 50)</h3>
+        <h3>Books</h3>
         <Table rows={copies} cols={["isbn", "title", "copyNumber", "status"]} />
       </section>
     </main>

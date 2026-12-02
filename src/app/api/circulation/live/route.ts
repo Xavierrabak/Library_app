@@ -13,10 +13,11 @@ async function actor(req: Request, typed: unknown): Promise<string | null> {
 
 export async function GET(req: Request) {
   const typed = new URL(req.url).searchParams.get("loginId");
+  const title = new URL(req.url).searchParams.get("title") ?? undefined;
   const who = await actor(req, typed);
   return NextResponse.json({
     patron: who ? await circ.getPatronView(who) : null,
-    copies: await circ.listCopies(),
+    copies: await circ.listCopies(title),
   });
 }
 
