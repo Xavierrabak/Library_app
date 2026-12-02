@@ -20,6 +20,8 @@ export const COPY_STATUS = {
   onLoan: "onLoan",
   onHold: "onHold",
   onLoanAndOnHold: "onLoanAndOnHold",
+  // In the library but taken off the shelves (no shelf); it can't be borrowed until it is shelved again.
+  offShelf: "offShelf",
 } as const;
 
 export type CopyStatus = (typeof COPY_STATUS)[keyof typeof COPY_STATUS];

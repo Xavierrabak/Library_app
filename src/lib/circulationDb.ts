@@ -125,6 +125,7 @@ export function borrowBook(loginIdIn: unknown, isbnIn: unknown, copyIn: unknown,
       if (!found.recordset.length) stop(NO_BOOK);
       const bookId = found.recordset[0].bookId as number;
       const status = found.recordset[0].status as string | null;
+      if (status === COPY_STATUS.offShelf) stop("Book is not on a shelf");
 
       const active = await tx
         .request()
@@ -223,10 +224,15 @@ export function holdBook(loginIdIn: unknown, isbnIn: unknown, titleIn?: unknown,
       const target = copies.recordset.find((c) => c.status === COPY_STATUS.onLoan);
       if (!target) {
         const allHeld = copies.recordset.some((c) => c.status === COPY_STATUS.onLoanAndOnHold);
+        const offShelfOnly =
+          copies.recordset.length > 0 &&
+          copies.recordset.every((c) => c.status === COPY_STATUS.offShelf);
         stop(
           allHeld
             ? "Every borrowed copy of this book already has a hold"
-            : "Book is on the shelf",
+            : offShelfOnly
+              ? "Book is not on a shelf"
+              : "Book is on the shelf",
         );
       }
       const bookId = target.bookId as number;
