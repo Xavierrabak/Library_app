@@ -8,28 +8,44 @@ import { LoanTable } from "../_components/LoanTable";
 import { ReturnTable } from "../_components/ReturnTable";
 
 import type { LoanInfo, ReportInfo } from "@/lib/reports";
+import {
+  LOAN_PERIOD_DAYS,
+  MAX_FINES_FOR_SERVICE,
+  RENEW_MAX_OVERDUE_DAYS,
+} from "@/lib/config";
+import { PayFineModal } from "./PayFineModal";
 
-const LOAN_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // A loan whose due date is more than one loan period after it started has already used its renewal.
 function alreadyRenewed(loan: LoanInfo): boolean {
   return (
     new Date(loan.dueDate).getTime() - new Date(loan.loanDate).getTime() >
-    LOAN_DAYS * DAY_MS
+    LOAN_PERIOD_DAYS * DAY_MS
+  );
+}
+
+// `today` is the server's YYYY-MM-DD, so the page and the renewal rules agree on the date.
+function daysOverdue(loan: LoanInfo, today: string): number {
+  return Math.floor(
+    (Date.parse(today) - new Date(loan.dueDate).getTime()) / DAY_MS,
   );
 }
 
 export function AccountOverview({
   reportData: report,
+  today,
 }: {
   reportData: ReportInfo;
+  today: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [paying, setPaying] = useState<LoanInfo | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(
     null,
   );
+  const owed = Number(report.accountInfo?.fines ?? 0);
 
   async function renew(loan: LoanInfo) {
     setBusy(true);
@@ -52,9 +68,12 @@ export function AccountOverview({
         });
         return;
       }
+      const removed = Number(result.finesRemoved ?? 0);
       setMessage({
         ok: true,
-        text: `Renewed "${loan.bookTitle}". New due date: ${result.newDueDate}.`,
+        text: `Renewed "${loan.bookTitle}". New due date: ${result.newDueDate}.${
+          removed > 0 ? ` Your $${removed.toFixed(2)} fine was removed.` : ""
+        }`,
       });
       router.refresh();
     } catch {
@@ -64,11 +83,60 @@ export function AccountOverview({
     }
   }
 
-  // Lists that are missing arrive undefined; the tables expect arrays.
+  function renderAction(loan: LoanInfo) {
+    const renewed = alreadyRenewed(loan);
+    const overdue = daysOverdue(loan, today);
+    const canRenew =
+      !renewed &&
+      overdue <= RENEW_MAX_OVERDUE_DAYS &&
+      owed <= MAX_FINES_FOR_SERVICE;
+    const canPay = Number(loan.fines) > 0 && owed > 0;
+    let note: string | null = null;
+    if (!renewed && !canRenew) {
+      note =
+        overdue > RENEW_MAX_OVERDUE_DAYS
+          ? `Can't renew: ${overdue} days overdue`
+          : `Can't renew: you owe more than $${MAX_FINES_FOR_SERVICE}`;
+    }
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {renewed && <span className="text-sm text-slate-500">Renewed</span>}
+        {canRenew && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void renew(loan)}
+            className="cursor-pointer rounded-full bg-blue-600 px-4 py-1 text-sm font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300 disabled:opacity-60"
+          >
+            Renew
+          </button>
+        )}
+        {canPay && (
+          <button
+            type="button"
+            onClick={() => setPaying(loan)}
+            className="cursor-pointer rounded-full border-2 border-red-600 px-4 py-1 text-sm font-semibold text-red-700 transition hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-300"
+          >
+            Pay fine
+          </button>
+        )}
+        {note && <span className="text-xs text-slate-500">{note}</span>}
+      </div>
+    );
+  }
+
+  // Lists that are missing arrive undefined; the tables expect arrays. The Fines column shows what
+  // is still owed on each loan (charged minus paid, never more than the account total).
   const props = {
     reportData: {
       ...report,
-      loans: report.loans ?? [],
+      loans: (report.loans ?? []).map((loan) => ({
+        ...loan,
+        fines: Math.min(
+          Math.max(0, Number(loan.fines) - Number(loan.finesPaid ?? 0)),
+          owed,
+        ),
+      })),
       holds: report.holds ?? [],
       returns: report.returns ?? [],
     },
@@ -105,20 +173,7 @@ export function AccountOverview({
             <LoanTable
               loans={props.reportData.loans}
               includeActorID={false}
-              renderAction={(loan) =>
-                alreadyRenewed(loan) ? (
-                  <span className="text-sm text-slate-500">Renewed</span>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void renew(loan)}
-                    className="cursor-pointer rounded-full bg-blue-600 px-4 py-1 text-sm font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300 disabled:opacity-60"
-                  >
-                    Renew
-                  </button>
-                )
-              }
+              renderAction={renderAction}
             />
           </div>
         </section>
@@ -138,6 +193,22 @@ export function AccountOverview({
           </div>
         </section>
       </div>
+      {paying && (
+        <PayFineModal
+          loan={{
+            isbn: paying.isbn,
+            copyNumber: paying.copyNumber,
+            title: paying.bookTitle,
+          }}
+          owed={Number(paying.fines)}
+          onClose={() => setPaying(null)}
+          onPaid={(text) => {
+            setPaying(null);
+            setMessage({ ok: true, text });
+            router.refresh();
+          }}
+        />
+      )}
     </>
   );
 }

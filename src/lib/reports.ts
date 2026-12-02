@@ -32,6 +32,8 @@ export interface LoanInfo {
   dueDate: Date;
   returnDate?: Date;
   fines: number;
+  // Part of `fines` already paid (only tracked for open loans).
+  finesPaid?: number;
 }
 
 export interface HoldInfo {
@@ -183,6 +185,7 @@ export async function getLoans(
       dueDate: record.dueDate,
       returnDate: record.returnDate,
       fines: record.fines,
+      finesPaid: Number(record.finesPaid ?? 0),
     };
   });
 }

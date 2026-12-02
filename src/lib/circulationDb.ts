@@ -1,6 +1,12 @@
 import "server-only";
 import { getPool, sql, withTransaction } from "./db";
-import { COPY_STATUS, resolveCopyStatus } from "./config";
+import {
+  COPY_STATUS,
+  LOAN_PERIOD_DAYS,
+  MAX_FINES_FOR_SERVICE,
+  RENEW_MAX_OVERDUE_DAYS,
+  resolveCopyStatus,
+} from "./config";
 import { parseIsoDate, todayIso } from "./validation";
 import { returnCopy } from "./inventory";
 import { ServiceError } from "./errors";
@@ -15,7 +21,12 @@ import { ServiceError } from "./errors";
 //  - "renewed once" is derived: a loan whose dueDate is more than 14 days after loanDate was renewed.
 //  - account.fines is DECIMAL(4,2), so payments keep cents.
 
-export const RULES = { MAX_FINES: 5, MAX_BORROWED: 2, MAX_HOLDS: 2, LOAN_DAYS: 14 } as const;
+export const RULES = {
+  MAX_FINES: MAX_FINES_FOR_SERVICE,
+  MAX_BORROWED: 2,
+  MAX_HOLDS: 2,
+  LOAN_DAYS: LOAN_PERIOD_DAYS,
+} as const;
 
 const BLANK = "Input cannot be blank";
 const NO_BOOK = "Book is not in the library's collection";
@@ -274,15 +285,19 @@ const OPEN_LOAN_SQL = `
   WHERE b.isbn = @isbn AND l.copyNumber = @c AND l.onLoanTo = @who AND l.returnDate IS NULL`;
 
 // ---------------- RENEW ----------------
-export function renewBook(loginIdIn: unknown, isbnIn: unknown, copyIn: unknown) {
+// One renewal per loan. Refused when the book is on hold, was already renewed, is more than
+// RENEW_MAX_OVERDUE_DAYS past due, or the patron owes more than MAX_FINES. A successful renewal
+// removes the fine charged on that loan.
+export function renewBook(loginIdIn: unknown, isbnIn: unknown, copyIn: unknown, dateIn?: unknown) {
   return run(async () => {
     if (blank(loginIdIn) || blank(isbnIn) || blank(copyIn)) stop(BLANK);
     const loginId = clean(loginIdIn);
     const isbn = cleanIsbn(isbnIn);
     const copyNo = toCopyNo(copyIn);
+    const today = pickDate(dateIn);
 
     return withTransaction(async (tx) => {
-      await getFines(tx, loginId);
+      const accountFines = await getFines(tx, loginId);
       if (copyNo === null) stop(NOT_BORROWED);
 
       const loan = await tx
@@ -290,24 +305,44 @@ export function renewBook(loginIdIn: unknown, isbnIn: unknown, copyIn: unknown) 
         .input("isbn", sql.VarChar(20), isbn)
         .input("c", sql.Int, copyNo)
         .input("who", sql.VarChar(100), loginId)
+        .input("today", sql.VarChar(10), today)
         .query(
-          `SELECT TOP 1 l.bookID, DATEDIFF(day, l.loanDate, l.dueDate) AS span ${OPEN_LOAN_SQL}`,
+          `SELECT TOP 1 l.bookID, DATEDIFF(day, l.loanDate, l.dueDate) AS span,
+                  DATEDIFF(day, l.dueDate, CONVERT(date, @today, 23)) AS daysOverdue,
+                  CAST(ISNULL(l.fines, 0) - ISNULL(l.finesPaid, 0) AS decimal(6, 2)) AS loanOwed ${OPEN_LOAN_SQL}`,
         );
       if (!loan.recordset.length) stop(NOT_BORROWED);
       const bookId = loan.recordset[0].bookID as number;
       const span = loan.recordset[0].span as number | null;
+      const daysOverdue = loan.recordset[0].daysOverdue as number;
+      const loanOwed = Math.max(0, Number(loan.recordset[0].loanOwed));
 
       if ((await hasHold(tx, bookId, copyNo)) !== null) stop("Cannot renew: book is on hold");
       if (span !== null && span > RULES.LOAN_DAYS) stop("Book has already been renewed once");
+      if (daysOverdue > RENEW_MAX_OVERDUE_DAYS) {
+        stop(`Cannot renew: more than ${RENEW_MAX_OVERDUE_DAYS} days past due`);
+      }
+      if (accountFines > RULES.MAX_FINES) {
+        stop(`Cannot renew: you owe more than $${RULES.MAX_FINES}. Pay your fine first`);
+      }
 
+      const finesRemoved = Math.min(loanOwed, accountFines);
       await tx
         .request()
         .input("b", sql.Int, bookId)
         .input("c", sql.Int, copyNo)
         .input("days", sql.Int, RULES.LOAN_DAYS)
         .query(
-          "UPDATE dbo.loan SET dueDate = DATEADD(day, @days, dueDate) WHERE bookID = @b AND copyNumber = @c AND returnDate IS NULL",
+          "UPDATE dbo.loan SET dueDate = DATEADD(day, @days, dueDate), fines = 0, finesPaid = 0 WHERE bookID = @b AND copyNumber = @c AND returnDate IS NULL",
         );
+      const remainingFines = round2(accountFines - finesRemoved);
+      if (finesRemoved > 0) {
+        await tx
+          .request()
+          .input("who", sql.VarChar(100), loginId)
+          .input("fines", sql.Decimal(9, 2), remainingFines)
+          .query("UPDATE dbo.account SET fines = @fines WHERE loginID = @who");
+      }
       const due = await tx
         .request()
         .input("b", sql.Int, bookId)
@@ -315,7 +350,13 @@ export function renewBook(loginIdIn: unknown, isbnIn: unknown, copyIn: unknown) 
         .query(
           "SELECT CONVERT(varchar(10), dueDate, 23) AS dueDate FROM dbo.loan WHERE bookID = @b AND copyNumber = @c AND returnDate IS NULL",
         );
-      return { bookId, copyNumber: copyNo, newDueDate: due.recordset[0]?.dueDate ?? null };
+      return {
+        bookId,
+        copyNumber: copyNo,
+        newDueDate: due.recordset[0]?.dueDate ?? null,
+        finesRemoved,
+        remainingFines,
+      };
     });
   });
 }
@@ -364,7 +405,9 @@ export function getFineBalance(loginIdIn: unknown) {
   });
 }
 
-export function payFine(loginIdIn: unknown, amountIn: unknown) {
+// Pays down the patron's fines. With a loan (isbn + copy number) the payment is applied to that
+// loan: it can't exceed what is still owed on it, and both the loan and the account balance drop.
+export function payFine(loginIdIn: unknown, amountIn: unknown, isbnIn?: unknown, copyIn?: unknown) {
   return run(async () => {
     if (blank(loginIdIn)) stop(BLANK);
     if (blank(amountIn)) stop("Enter a payment amount");
@@ -374,9 +417,51 @@ export function payFine(loginIdIn: unknown, amountIn: unknown) {
     }
     const paid = Number(text);
     const loginId = clean(loginIdIn);
+    const forLoan = !blank(isbnIn) || !blank(copyIn);
 
     return withTransaction(async (tx) => {
       const fines = await getFines(tx, loginId);
+
+      if (forLoan) {
+        const copyNo = toCopyNo(copyIn);
+        if (blank(isbnIn) || copyNo === null) stop(NOT_BORROWED);
+        const loan = await tx
+          .request()
+          .input("isbn", sql.VarChar(20), cleanIsbn(isbnIn))
+          .input("c", sql.Int, copyNo)
+          .input("who", sql.VarChar(100), loginId)
+          .query(
+            `SELECT TOP 1 l.bookID, CAST(ISNULL(l.fines, 0) - ISNULL(l.finesPaid, 0) AS decimal(6, 2)) AS owed
+             ${OPEN_LOAN_SQL}`,
+          );
+        if (!loan.recordset.length) stop(NOT_BORROWED);
+        // The account balance can be lower than the loan's own balance (e.g. paid at the account level).
+        const limit = Math.min(Math.max(0, Number(loan.recordset[0].owed)), fines);
+        if (limit <= 0) stop("Nothing is owed on this book");
+        if (paid > limit) stop(`You only owe ${money(limit)} on this book`);
+
+        const remaining = round2(fines - paid);
+        await tx
+          .request()
+          .input("b", sql.Int, loan.recordset[0].bookID as number)
+          .input("c", sql.Int, copyNo)
+          .input("paid", sql.Decimal(6, 2), paid)
+          .query(
+            "UPDATE dbo.loan SET finesPaid = ISNULL(finesPaid, 0) + @paid WHERE bookID = @b AND copyNumber = @c AND returnDate IS NULL",
+          );
+        await tx
+          .request()
+          .input("who", sql.VarChar(100), loginId)
+          .input("fines", sql.Decimal(9, 2), remaining)
+          .query("UPDATE dbo.account SET fines = @fines WHERE loginID = @who");
+        return {
+          amountApplied: paid,
+          donation: 0,
+          remainingFines: remaining,
+          remainingOnLoan: round2(limit - paid),
+        };
+      }
+
       const remaining = Math.max(0, round2(fines - paid));
       await tx
         .request()

@@ -2,6 +2,7 @@ import "@/app/noPrint.css";
 import { ServiceError } from "@/lib/errors";
 import { generatePatronReport, type ReportInfo } from "@/lib/reports";
 import { SESSION_COOKIE, verifySession } from "@/lib/sessionToken";
+import { todayIso } from "@/lib/validation";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -25,7 +26,7 @@ async function AccountContent() {
     );
   }
 
-  return <AccountOverview reportData={data} />;
+  return <AccountOverview reportData={data} today={todayIso()} />;
 }
 
 export default function Account() {

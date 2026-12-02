@@ -37,7 +37,7 @@ export async function POST(req: Request) {
       result = await circ.borrowBook(who, b.isbn, b.copyNumber, date);
       break;
     case "renew":
-      result = await circ.renewBook(who, b.isbn, b.copyNumber);
+      result = await circ.renewBook(who, b.isbn, b.copyNumber, date);
       break;
     case "hold":
       result = await circ.holdBook(who, b.isbn, b.title, date);
@@ -46,7 +46,7 @@ export async function POST(req: Request) {
       result = await circ.returnBook(who, b.isbn, b.copyNumber, date);
       break;
     case "pay":
-      result = await circ.payFine(who, b.amount);
+      result = await circ.payFine(who, b.amount, b.isbn, b.copyNumber);
       break;
     case "balance":
       result = await circ.getFineBalance(who);
