@@ -12,7 +12,7 @@ export default function BookActions({ title }: { title: string }) {
     setBusy(true);
     setMessage(null);
     try {
-      const r = await fetch("/api/circulation/live");
+      const r = await fetch(`/api/circulation/live?title=${encodeURIComponent(title)}`);
       if (r.status === 401 || !r.ok) {
         setMessage({ ok: false, text: "Please sign in first." });
         return;
