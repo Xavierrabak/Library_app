@@ -1,12 +1,17 @@
 "use client";
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 
 // Borrow / Place on hold buttons for the book page.
 // Looks the book up in the library database by title, then calls the circulation API.
 export default function BookActions({ title }: { title: string }) {
+  const router = useRouter();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Next.js keeps visited pages mounted, so drop the last message when leaving the page.
+  useEffect(() => () => setMessage(null), []);
 
   async function run(action: "borrow" | "hold") {
     setBusy(true);
@@ -49,6 +54,9 @@ export default function BookActions({ title }: { title: string }) {
       } else {
         setMessage({ ok: true, text: `Hold placed (copy ${out.assignedCopyNumber}).` });
       }
+      // Re-read the status badges (On shelf / Checked out / On hold) from the server; a refused
+      // request can also mean the page's numbers were out of date.
+      router.refresh();
     } catch {
       setMessage({ ok: false, text: "Something went wrong." });
     } finally {
