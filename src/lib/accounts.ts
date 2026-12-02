@@ -170,6 +170,7 @@ export async function updateAccount(
   if (input.accountType !== "patron" && input.accountType !== "librarian") {
     throw new ServiceError("INVALID_INPUT", "Choose an account type: patron or librarian.");
   }
+  const accountType = input.accountType;
   let password: string | null = null;
   if (input.password !== undefined && input.password !== null && input.password !== "") {
     if (
@@ -185,25 +186,44 @@ export async function updateAccount(
     password = input.password;
   }
 
-  const current = await getAccount(actor, loginId);
-  if (actorId === loginId && input.accountType !== current.accountType) {
-    throw new ServiceError("INVALID_INPUT", "You can't change your own account type.");
-  }
+  // The fine is read under a lock so a concurrent payment or Next-day run can't slip past the check.
+  return withTransaction(async (tx) => {
+    const found = await tx
+      .request()
+      .input("id", sql.VarChar(100), loginId)
+      .query(
+        "SELECT loginID, accountType, fines FROM dbo.account WITH (UPDLOCK, ROWLOCK) WHERE loginID = @id",
+      );
+    const current = found.recordset[0];
+    if (!current || current.loginID !== loginId) {
+      throw new ServiceError("ACCOUNT_NOT_FOUND", "That account does not exist.");
+    }
+    if (actorId === loginId && accountType !== current.accountType) {
+      throw new ServiceError("INVALID_INPUT", "You can't change your own account type.");
+    }
+    // A librarian can reduce or clear a fine, never add to one (new fines come from Next-day processing).
+    const currentFines = Number(current.fines);
+    if (fines > currentFines) {
+      throw new ServiceError(
+        "INVALID_INPUT",
+        `Fines can only be reduced or cleared, not increased. This account currently owes $${currentFines.toFixed(2)}.`,
+      );
+    }
 
-  const pool = await getPool();
-  await pool
-    .request()
-    .input("id", sql.VarChar(100), loginId)
-    .input("name", sql.NVarChar(sql.MAX), name)
-    .input("address", sql.VarChar(150), address)
-    .input("fines", sql.Decimal(6, 2), fines)
-    .input("type", sql.NVarChar(255), input.accountType)
-    .input("pw", sql.VarChar(100), password)
-    .query(
-      `UPDATE dbo.account SET name = @name, address = @address, fines = @fines, accountType = @type,
-         password = COALESCE(@pw, password) WHERE loginID = @id`,
-    );
-  return { loginId, name, address, fines, accountType: input.accountType };
+    await tx
+      .request()
+      .input("id", sql.VarChar(100), loginId)
+      .input("name", sql.NVarChar(sql.MAX), name)
+      .input("address", sql.VarChar(150), address)
+      .input("fines", sql.Decimal(6, 2), fines)
+      .input("type", sql.NVarChar(255), accountType)
+      .input("pw", sql.VarChar(100), password)
+      .query(
+        `UPDATE dbo.account SET name = @name, address = @address, fines = @fines, accountType = @type,
+           password = COALESCE(@pw, password) WHERE loginID = @id`,
+      );
+    return { loginId, name, address, fines, accountType };
+  });
 }
 
 // Refuses while the user still owes something to or from the library: unpaid fines, books on loan
