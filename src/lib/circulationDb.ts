@@ -429,21 +429,14 @@ export async function getPatronView(loginId: string) {
 
 export async function listCopies(title?: string) {
   const pool = await getPool();
-  // With a title, return every copy of that book; the general list stays capped at 50 rows.
-  if (title) {
-    const r = await pool
-      .request()
-      .input("title", sql.NVarChar(255), title)
-      .query(
-        `SELECT b.isbn, b.title, bc.copyNumber, bc.status
-         FROM dbo.book b JOIN dbo.book_copy bc ON bc.id = b.id
-         WHERE b.title = @title ORDER BY bc.copyNumber`,
-      );
-    return r.recordset;
-  }
-  const r = await pool.request().query(
-    `SELECT TOP 50 b.isbn, b.title, bc.copyNumber, bc.status
-     FROM dbo.book b JOIN dbo.book_copy bc ON bc.id = b.id ORDER BY b.title, bc.copyNumber`,
+  const request = pool.request();
+  if (title) request.input("title", sql.NVarChar(255), title);
+  // Every copy (optionally of one title), so callers never miss a book past an arbitrary row limit.
+  const r = await request.query(
+    `SELECT b.isbn, b.title, bc.copyNumber, bc.status
+     FROM dbo.book b JOIN dbo.book_copy bc ON bc.id = b.id
+     ${title ? "WHERE b.title = @title" : ""}
+     ORDER BY b.title, bc.copyNumber`,
   );
   return r.recordset;
 }
