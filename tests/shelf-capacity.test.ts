@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addBook, moveCopy, removeCopy } from "@/lib/inventory";
+import { addBook, createShelf as createShelfService, moveCopy, removeCopy } from "@/lib/inventory";
 import {
   addCopyRow,
   cleanup,
@@ -9,15 +9,49 @@ import {
   fillShelf,
   getCopy,
   shelfCount,
+  trackShelf,
 } from "./helpers";
 
 let librarian: string;
+let patron: string;
 
 beforeAll(async () => {
   librarian = await createAccount("librarian");
+  patron = await createAccount("patron");
 });
 
 afterAll(cleanup);
+
+describe("Creating a shelf", () => {
+  it("creates an empty shelf with the chosen capacity", async () => {
+    const shelf = await createShelfService(librarian, { capacity: 12 });
+    trackShelf(shelf.id);
+
+    expect(shelf).toMatchObject({ capacity: 12, count: 0 });
+    expect(await shelfCount(shelf.id)).toBe(0);
+  });
+
+  it("accepts the maximum of 50 and rejects 0, 51 and non-numbers", async () => {
+    const max = await createShelfService(librarian, { capacity: "50" });
+    trackShelf(max.id);
+    expect(max.capacity).toBe(50);
+
+    for (const capacity of [0, 51, -1, 2.5, "abc", undefined]) {
+      await expect(createShelfService(librarian, { capacity })).rejects.toMatchObject({
+        code: "INVALID_INPUT",
+      });
+    }
+  });
+
+  it("is librarian-only", async () => {
+    await expect(createShelfService(patron, { capacity: 10 })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    await expect(createShelfService(null, { capacity: 10 })).rejects.toMatchObject({
+      code: "UNAUTHENTICATED",
+    });
+  });
+});
 
 async function shelfWith(copies: number) {
   const shelf = await createShelf(50);

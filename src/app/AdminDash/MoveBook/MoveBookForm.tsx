@@ -3,12 +3,26 @@
 import { useState } from "react";
 import { buttonClass, callApi, inputClass, shelfLabel, type ShelfOption } from "../_components/api";
 import { CopyPicker, type PickedCopy } from "../_components/CopyPicker";
+import { CreateShelfModal } from "./CreateShelfModal";
 
-export function MoveBookForm({ shelves }: { shelves: ShelfOption[] }) {
+export function MoveBookForm({ shelves: initialShelves }: { shelves: ShelfOption[] }) {
+  const [shelves, setShelves] = useState(initialShelves);
+  const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<PickedCopy | null>(null);
-  const [destination, setDestination] = useState(shelves[0] ? String(shelves[0].id) : "");
+  const [destination, setDestination] = useState(initialShelves[0] ? String(initialShelves[0].id) : "");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+
+  function handleShelfCreated(shelf: ShelfOption) {
+    setShelves((current) => [...current.filter((s) => s.id !== shelf.id), shelf]);
+    setDestination(String(shelf.id));
+    setCreating(false);
+    setMessage({ ok: true, text: `Created shelf ${shelf.id} (holds up to ${shelf.capacity} books).` });
+    // Pick up shelves other librarians may have added, and the latest counts.
+    void callApi("/api/librarian/shelves", "GET").then((data) => {
+      if (data.ok && Array.isArray(data.shelves)) setShelves(data.shelves as ShelfOption[]);
+    });
+  }
 
   async function handleMove() {
     if (!selected) return;
@@ -43,9 +57,18 @@ export function MoveBookForm({ shelves }: { shelves: ShelfOption[] }) {
         </p>
       )}
       <div>
-        <label htmlFor="destination-shelf" className="mb-2 block text-sm font-medium text-slate-700">
-          Destination shelf
-        </label>
+        <div className="mb-2 flex items-center justify-between">
+          <label htmlFor="destination-shelf" className="block text-sm font-medium text-slate-700">
+            Destination shelf
+          </label>
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            className="cursor-pointer text-sm font-semibold text-blue-600 hover:underline"
+          >
+            + Create a shelf
+          </button>
+        </div>
         <select
           id="destination-shelf"
           value={destination}
@@ -73,6 +96,7 @@ export function MoveBookForm({ shelves }: { shelves: ShelfOption[] }) {
           {message.text}
         </p>
       )}
+      {creating && <CreateShelfModal onClose={() => setCreating(false)} onCreated={handleShelfCreated} />}
     </div>
   );
 }
