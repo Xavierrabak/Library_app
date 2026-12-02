@@ -52,8 +52,9 @@ export function MoveBookForm({ shelves: initialShelves }: { shelves: ShelfOption
       <CopyPicker selected={selected} onSelect={setSelected} />
       {selected && (
         <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-700">
-          Selected: <strong>{selected.title}</strong>, copy #{selected.copyNumber}, currently on
-          shelf {selected.shelfId}.
+          Selected: <strong>{selected.title}</strong>
+          {selected.isbn ? ` (ISBN ${selected.isbn})` : ""}, copy #{selected.copyNumber}, currently
+          on shelf {selected.shelfId}.
         </p>
       )}
       <div>

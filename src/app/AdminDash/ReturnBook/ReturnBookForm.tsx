@@ -119,7 +119,10 @@ export function ReturnBookForm() {
               <li key={key} className="flex items-center gap-3 px-4 py-3">
                 <span className="flex-1">
                   <span className="block font-medium text-slate-800">
-                    {loan.title} <span className="font-normal text-slate-500">· copy #{loan.copyNumber}</span>
+                    {loan.title}{" "}
+                    <span className="font-normal text-slate-500">
+                      · {loan.isbn ? `ISBN ${loan.isbn} · ` : ""}copy #{loan.copyNumber}
+                    </span>
                   </span>
                   <span className="block text-sm text-slate-500">
                     {loan.patronName} ({loan.patronId}) · due {loan.dueDate ?? "unknown"}

@@ -79,7 +79,9 @@ export function CopyPicker({
                 >
                   <span className="font-medium text-slate-800">{copy.title}</span>
                   <span className="block text-slate-500">
-                    Copy #{copy.copyNumber} · Shelf {copy.shelfId} · {copy.status ?? "unknown"}
+                    Copy #{copy.copyNumber}
+                    {copy.isbn ? ` · ISBN ${copy.isbn}` : ""} · Shelf {copy.shelfId} ·{" "}
+                    {copy.status ?? "unknown"}
                   </span>
                 </button>
               </li>
