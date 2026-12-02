@@ -33,7 +33,8 @@ export function RemoveBookForm() {
       <CopyPicker selected={selected} onSelect={setSelected} />
       {selected && (
         <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-700">
-          Selected: <strong>{selected.title}</strong>, copy #{selected.copyNumber} on shelf{" "}
+          Selected: <strong>{selected.title}</strong>
+          {selected.isbn ? ` (ISBN ${selected.isbn})` : ""}, copy #{selected.copyNumber} on shelf{" "}
           {selected.shelfId}.
         </p>
       )}

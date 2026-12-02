@@ -596,3 +596,39 @@ export async function searchCopies(query: string): Promise<CopySummary[]> {
     );
   return result.recordset as CopySummary[];
 }
+
+// A copy of a book, or the book alone (copyNumber/shelfId/status null) when it has no copies.
+export interface BookCopyResult {
+  bookId: number;
+  copyNumber: number | null;
+  title: string;
+  isbn: string | null;
+  shelfId: number | null;
+  status: string | null;
+}
+
+const SEARCH_ALL_LIMIT = 100;
+
+// Like searchCopies, but every matching book in the catalog is listed, including the ones that
+// have no copies at all. Asks for one extra row so the caller can tell the list was cut off.
+export async function searchBooksAndCopies(
+  query: string,
+): Promise<{ results: BookCopyResult[]; truncated: boolean }> {
+  const term = query.trim();
+  if (!term) return { results: [], truncated: false };
+  const pool = await getPool();
+  const like = `%${term.replace(/[\\%_[]/g, (c) => `\\${c}`)}%`;
+  const result = await pool
+    .request()
+    .input("like", sql.NVarChar(300), like)
+    .input("term", sql.NVarChar(300), term)
+    .query(
+      `SELECT TOP ${SEARCH_ALL_LIMIT + 1} b.id AS bookId, bc.copyNumber, b.title, b.isbn,
+              bc.shelfID AS shelfId, bc.status
+       FROM dbo.book b LEFT JOIN dbo.book_copy bc ON bc.id = b.id
+       WHERE b.title LIKE @like ESCAPE '\\' OR b.isbn = @term
+       ORDER BY b.title, b.isbn, bc.copyNumber`,
+    );
+  const rows = result.recordset as BookCopyResult[];
+  return { results: rows.slice(0, SEARCH_ALL_LIMIT), truncated: rows.length > SEARCH_ALL_LIMIT };
+}
