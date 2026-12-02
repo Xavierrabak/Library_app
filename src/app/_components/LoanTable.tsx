@@ -1,8 +1,11 @@
+import type { ReactNode } from "react";
 import type { LoanInfo } from "@/lib/reports";
 
 export function LoanTable(props: {
   loans: LoanInfo[];
   includeActorID?: boolean;
+  // Optional extra column (e.g. a Renew button); omitted on the reports pages.
+  renderAction?: (loan: LoanInfo) => ReactNode;
 }) {
   return props.loans.length != 0 ? (
     <table className="w-full text-left table-auto min-w-max">
@@ -50,6 +53,13 @@ export function LoanTable(props: {
               Fines
             </p>
           </th>
+          {props.renderAction && (
+            <th className="p-4 border-b border-blue-gray-100 bg-blue-gray-50 no-print">
+              <p className="block font-sans text-sm antialiased font-normal leading-none text-blue-gray-900 opacity-70">
+                Action
+              </p>
+            </th>
+          )}
         </tr>
       </thead>
       <tbody>
@@ -100,6 +110,11 @@ export function LoanTable(props: {
                 ${loan.fines}
               </p>
             </td>
+            {props.renderAction && (
+              <td className="p-4 border-b border-blue-gray-50 no-print">
+                {props.renderAction(loan)}
+              </td>
+            )}
           </tr>
         ))}
       </tbody>
