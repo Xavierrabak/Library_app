@@ -1,4 +1,6 @@
-export function AccountTable(props: any) {
+import type { AccountInfo } from "@/lib/reports";
+
+export function AccountTable(props: { accountInfo?: AccountInfo }) {
   return props.accountInfo ? (
     <>
       <div className="grid grid-cols-2 content-start text-start gap-6">

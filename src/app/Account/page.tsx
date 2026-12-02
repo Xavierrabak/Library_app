@@ -1,6 +1,6 @@
 import "@/app/noPrint.css";
 import { ServiceError } from "@/lib/errors";
-import { generatePatronReport } from "@/lib/reports";
+import { generatePatronReport, type ReportInfo } from "@/lib/reports";
 import { SESSION_COOKIE, verifySession } from "@/lib/sessionToken";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
@@ -9,37 +9,23 @@ import { PrintButton } from "../_components/PrintButton";
 import { AccountOverview } from "./AccountOverview";
 
 async function AccountContent() {
-  try {
-    await connection();
-    const session = await verifySession(
-      (await cookies()).get(SESSION_COOKIE)?.value,
-    );
-    const data = await generatePatronReport(session!.loginId);
+  await connection();
+  const cookieStore = await cookies();
 
-    return <AccountOverview reportData={data} />;
+  let data: ReportInfo;
+  try {
+    const session = await verifySession(cookieStore.get(SESSION_COOKIE)?.value);
+    data = await generatePatronReport(session!.loginId);
   } catch (e) {
-    if (e instanceof ServiceError) {
-      if (e.code == "ACCOUNT_NOT_FOUND") {
-        return (
-          <div className="h-24 w-lg flex justify-center items-center">
-            <p>Account Not Found.</p>
-          </div>
-        );
-      } else {
-        return (
-          <div className="h-24 w-lg flex justify-center items-center">
-            <p>Invalid Data.</p>
-          </div>
-        );
-      }
-    } else {
-      return (
-        <div className="h-24 w-lg flex justify-center items-center">
-          <p>Invalid Data.</p>
-        </div>
-      );
-    }
+    const notFound = e instanceof ServiceError && e.code == "ACCOUNT_NOT_FOUND";
+    return (
+      <div className="h-24 w-lg flex justify-center items-center">
+        <p>{notFound ? "Account Not Found." : "Invalid Data."}</p>
+      </div>
+    );
   }
+
+  return <AccountOverview reportData={data} />;
 }
 
 export default function Account() {

@@ -1,4 +1,9 @@
-export function HoldTable(props: any) {
+import type { HoldInfo } from "@/lib/reports";
+
+export function HoldTable(props: {
+  holds: HoldInfo[];
+  includeActorID?: boolean;
+}) {
   return props.holds.length != 0 ? (
     <table className="w-full text-left table-auto min-w-max">
       <thead>
@@ -43,7 +48,7 @@ export function HoldTable(props: any) {
         </tr>
       </thead>
       <tbody>
-        {props.holds.map((hold: any) => (
+        {props.holds.map((hold) => (
           <tr
             key={`${hold.bookId}-${hold.copyNumber}`}
             className="even:bg-slate-100"

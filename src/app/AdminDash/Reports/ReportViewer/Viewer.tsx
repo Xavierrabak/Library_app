@@ -4,9 +4,24 @@ import { AccountTable } from "@/app/_components/AccountTable";
 import { HoldTable } from "../../../_components/HoldTable";
 import { LoanTable } from "../../../_components/LoanTable";
 import { ReturnTable } from "../../../_components/ReturnTable";
+import type { ReportInfo } from "@/lib/reports";
 import { ShelfTable } from "./ShelfTable";
 
-export function ReportViewer(props: any) {
+export function ReportViewer({
+  reportData: report,
+}: {
+  reportData: ReportInfo;
+}) {
+  // Lists that don't apply to this report type arrive undefined; the tables expect arrays.
+  const props = {
+    reportData: {
+      ...report,
+      loans: report.loans ?? [],
+      holds: report.holds ?? [],
+      returns: report.returns ?? [],
+      booksOnShelf: report.booksOnShelf ?? [],
+    },
+  };
   return (
     <>
       {props.reportData.reportType == "loans" && (
@@ -28,7 +43,9 @@ export function ReportViewer(props: any) {
         <div className="flex flex-col wrap justify-center items-start gap-6">
           <div className="mt-8 w-full rounded-2xl bg-white p-6 shadow-md print-remove-shadow text-slate-500">
             <h2 className="mb-4 text-xl font-bold text-slate-800">
-              {capitalizeFirstLetter(props.reportData.accountInfo.accountType)}{" "}
+              {capitalizeFirstLetter(
+                props.reportData.accountInfo?.accountType ?? "",
+              )}{" "}
               Account Details
             </h2>
             <AccountTable accountInfo={props.reportData.accountInfo} />
