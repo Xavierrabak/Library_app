@@ -34,8 +34,8 @@ export function RemoveBookForm() {
       {selected && (
         <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-700">
           Selected: <strong>{selected.title}</strong>
-          {selected.isbn ? ` (ISBN ${selected.isbn})` : ""}, copy #{selected.copyNumber} on shelf{" "}
-          {selected.shelfId}.
+          {selected.isbn ? ` (ISBN ${selected.isbn})` : ""}, copy #{selected.copyNumber}
+          {selected.shelfId === null ? ", which is not on a shelf." : ` on shelf ${selected.shelfId}.`}
         </p>
       )}
       <button

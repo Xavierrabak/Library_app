@@ -124,6 +124,8 @@ function getStatus(status: string): string {
       return "On Hold";
     case "onLoanAndOnHold":
       return "On Loan and On Hold";
+    case "offShelf":
+      return "Off Shelf";
     default:
       return "Unknown";
   }

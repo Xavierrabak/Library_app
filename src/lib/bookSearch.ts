@@ -37,7 +37,7 @@ const STATUS_WHERE: Record<BookStatusFilter, string> = {
                  AND c.status IN ('${COPY_STATUS.onLoan}', '${COPY_STATUS.onLoanAndOnHold}'))`,
   onHold: `EXISTS (SELECT 1 FROM dbo.book_copy c WHERE c.id = b.id
              AND c.status IN ('${COPY_STATUS.onHold}', '${COPY_STATUS.onLoanAndOnHold}'))`,
-  noCopies: "NOT EXISTS (SELECT 1 FROM dbo.book_copy c WHERE c.id = b.id)",
+  noCopies: `NOT EXISTS (SELECT 1 FROM dbo.book_copy c WHERE c.id = b.id AND c.status <> '${COPY_STATUS.offShelf}')`,
 };
 
 export const SEARCH_LIMIT = 100;

@@ -7,9 +7,10 @@ interface Counts {
 
 const badge = "inline-block rounded-full px-3 py-1 text-xs font-semibold";
 
-// One badge per status the book's copies are in. A book with no copies isn't on any shelf.
+// One badge per status the book's copies are in. A book with no copy in circulation (none at all,
+// or only copies taken off the shelves) isn't on any shelf.
 export function StatusBadges({ book }: { book: Counts }) {
-  if (book.copies === 0) {
+  if (book.copies === 0 || book.onShelf + book.checkedOut + book.onHold === 0) {
     return <span className={`${badge} bg-slate-200 text-slate-700`}>Not on a shelf</span>;
   }
   return (

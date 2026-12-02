@@ -95,8 +95,10 @@ async function lockCopyAndShelves(
         "That book copy does not exist.",
       );
     }
+    // A copy taken off the shelves has no shelf (null), so there is nothing to lock for it.
+    const currentShelf = peek.recordset[0].shelfID as number | null;
     const shelves = await lockShelves(tx, [
-      peek.recordset[0].shelfID,
+      ...(currentShelf === null ? [] : [currentShelf]),
       ...extraShelfIds,
     ]);
     const copy = await tx
@@ -112,9 +114,9 @@ async function lockCopyAndShelves(
         "That book copy does not exist.",
       );
     }
-    if (copy.recordset[0].shelfID === peek.recordset[0].shelfID) {
+    if (copy.recordset[0].shelfID === currentShelf) {
       return {
-        shelfId: copy.recordset[0].shelfID as number,
+        shelfId: copy.recordset[0].shelfID as number | null,
         status: copy.recordset[0].status as string | null,
         shelves,
       };
@@ -313,7 +315,7 @@ export async function addBook(
 
 export interface RemoveCopyResult {
   removed: CopyRef;
-  shelf: ShelfInfo;
+  shelf: ShelfInfo | null;
 }
 
 export async function removeCopy(
@@ -379,15 +381,70 @@ export async function removeCopy(
       .input("c", sql.Int, ref.copyNumber)
       .query("DELETE FROM dbo.book_copy WHERE id = @b AND copyNumber = @c");
 
+    const shelf = shelfId === null ? null : shelves.get(shelfId)!;
+    return {
+      removed: ref,
+      shelf: shelf ? { ...shelf, count: shelf.count - 1 } : null,
+    };
+  });
+}
+
+export interface RemoveFromShelfResult {
+  copy: CopyRef;
+  fromShelf: ShelfInfo;
+}
+
+// Takes a copy off its shelf but keeps it in the database (unlike removeCopy, which deletes it).
+// Only a copy that is sitting on a shelf qualifies; one that is on loan or on hold is already
+// out of the library's hands. Put it back with moveCopy.
+export async function removeFromShelf(
+  actor: string | null,
+  refInput: { bookId: unknown; copyNumber: unknown },
+): Promise<RemoveFromShelfResult> {
+  await requireLibrarian(actor);
+  const ref = {
+    bookId: parsePositiveInt(refInput.bookId, "Book ID"),
+    copyNumber: parsePositiveInt(refInput.copyNumber, "Copy number"),
+  };
+
+  return withTransaction(async (tx) => {
+    const { shelfId, status, shelves } = await lockCopyAndShelves(tx, ref);
+
+    if (status === COPY_STATUS.onLoan || status === COPY_STATUS.onLoanAndOnHold) {
+      throw new ServiceError(
+        "COPY_ON_LOAN",
+        "This copy is checked out, so it isn't on a shelf to remove.",
+      );
+    }
+    if (status === COPY_STATUS.onHold) {
+      throw new ServiceError(
+        "COPY_ON_HOLD",
+        "A patron is waiting on this copy, so it can't be taken off the shelves.",
+      );
+    }
+    if (shelfId === null || status !== COPY_STATUS.onShelf) {
+      throw new ServiceError("INVALID_INPUT", "This copy is already not on a shelf.");
+    }
+
+    await tx
+      .request()
+      .input("b", sql.Int, ref.bookId)
+      .input("c", sql.Int, ref.copyNumber)
+      .input("status", sql.NVarChar(255), COPY_STATUS.offShelf)
+      .query(
+        "UPDATE dbo.book_copy SET shelfID = NULL, status = @status WHERE id = @b AND copyNumber = @c",
+      );
+
     const shelf = shelves.get(shelfId)!;
-    return { removed: ref, shelf: { ...shelf, count: shelf.count - 1 } };
+    return { copy: ref, fromShelf: { ...shelf, count: shelf.count - 1 } };
   });
 }
 
 export interface MoveCopyResult {
   moved: boolean;
   copy: CopyRef;
-  fromShelf: ShelfInfo;
+  // null when the copy was not on any shelf before (it is being put back).
+  fromShelf: ShelfInfo | null;
   toShelf: ShelfInfo;
 }
 
@@ -409,7 +466,7 @@ export async function moveCopy(
     const { shelfId, shelves } = await lockCopyAndShelves(tx, ref, [
       destinationId,
     ]);
-    const from = shelves.get(shelfId)!;
+    const from = shelfId === null ? null : shelves.get(shelfId)!;
     const to = shelves.get(destinationId);
     if (!to) {
       throw new ServiceError(
@@ -427,19 +484,24 @@ export async function moveCopy(
       );
     }
 
+    // A copy that was taken off the shelves becomes available again once it is shelved.
     await tx
       .request()
       .input("b", sql.Int, ref.bookId)
       .input("c", sql.Int, ref.copyNumber)
       .input("s", sql.Int, destinationId)
+      .input("off", sql.NVarChar(255), COPY_STATUS.offShelf)
+      .input("on", sql.NVarChar(255), COPY_STATUS.onShelf)
       .query(
-        "UPDATE dbo.book_copy SET shelfID = @s WHERE id = @b AND copyNumber = @c",
+        `UPDATE dbo.book_copy
+         SET shelfID = @s, status = CASE WHEN status = @off THEN @on ELSE status END
+         WHERE id = @b AND copyNumber = @c`,
       );
 
     return {
       moved: true,
       copy: ref,
-      fromShelf: { ...from, count: from.count - 1 },
+      fromShelf: from ? { ...from, count: from.count - 1 } : null,
       toShelf: { ...to, count: to.count + 1 },
     };
   });
@@ -575,7 +637,7 @@ export async function createShelf(
 export interface CopySummary extends CopyRef {
   title: string;
   isbn: string | null;
-  shelfId: number;
+  shelfId: number | null;
   status: string | null;
 }
 

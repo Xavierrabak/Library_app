@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addBook, moveCopy, removeCopy, returnCopy, searchBooksAndCopies } from "@/lib/inventory";
+import {
+  addBook,
+  moveCopy,
+  removeCopy,
+  removeFromShelf,
+  returnCopy,
+  searchBooksAndCopies,
+} from "@/lib/inventory";
+import { borrowBook } from "@/lib/circulationDb";
 import {
   TEST_PREFIX,
   addCopyRow,
@@ -110,7 +118,7 @@ describe("Book Management", () => {
 
     const result = await removeCopy(librarian, { bookId: book.id, copyNumber: copy });
 
-    expect(result.shelf.count).toBe(5);
+    expect(result.shelf?.count).toBe(5);
     expect(await getCopy(book.id, copy)).toBeUndefined();
     expect(await shelfCount(shelf)).toBe(5);
   });
@@ -301,6 +309,88 @@ describe("Book Management", () => {
 
     expect(await getCopy(book.id, copy)).toBeUndefined();
     expect(await getLoan(book.id, copy)).toBeUndefined();
+  });
+});
+
+describe("Removing a copy from the shelves (keeps it in the database)", () => {
+  it("takes an on-shelf copy off its shelf: no shelf, status offShelf, shelf count drops", async () => {
+    const shelf = await shelfWith(4);
+    const book = await createBook();
+    const copy = await addCopyRow(book.id, shelf);
+    expect(await shelfCount(shelf)).toBe(5);
+
+    const result = await removeFromShelf(librarian, { bookId: book.id, copyNumber: copy });
+
+    expect(result.fromShelf).toMatchObject({ id: shelf, count: 4 });
+    expect(await getCopy(book.id, copy)).toEqual({ shelfID: null, status: "offShelf" });
+    expect(await shelfCount(shelf)).toBe(4);
+  });
+
+  it("refuses a copy that is on loan, on hold, or already off the shelf", async () => {
+    const shelf = await shelfWith(0);
+    const book = await createBook();
+    const loaned = await addCopyRow(book.id, shelf, "onLoan");
+    const held = await addCopyRow(book.id, shelf, "onHold");
+    const loanedAndHeld = await addCopyRow(book.id, shelf, "onLoanAndOnHold");
+    const gone = await addCopyRow(book.id, shelf);
+    await removeFromShelf(librarian, { bookId: book.id, copyNumber: gone });
+
+    for (const [copy, code] of [
+      [loaned, "COPY_ON_LOAN"],
+      [loanedAndHeld, "COPY_ON_LOAN"],
+      [held, "COPY_ON_HOLD"],
+      [gone, "INVALID_INPUT"],
+    ] as const) {
+      await expect(removeFromShelf(librarian, { bookId: book.id, copyNumber: copy })).rejects.toMatchObject({ code });
+    }
+    expect((await getCopy(book.id, loaned))?.shelfID).toBe(shelf);
+  });
+
+  it("can be put back on any shelf, which makes it onShelf again and respects capacity", async () => {
+    const shelf = await shelfWith(0);
+    const full = await shelfWith(2, 2);
+    const book = await createBook();
+    const copy = await addCopyRow(book.id, shelf);
+    await removeFromShelf(librarian, { bookId: book.id, copyNumber: copy });
+
+    await expect(
+      moveCopy(librarian, { bookId: book.id, copyNumber: copy, destinationShelfId: full }),
+    ).rejects.toMatchObject({ code: "SHELF_FULL" });
+    expect(await getCopy(book.id, copy)).toEqual({ shelfID: null, status: "offShelf" });
+
+    const result = await moveCopy(librarian, { bookId: book.id, copyNumber: copy, destinationShelfId: shelf });
+
+    expect(result).toMatchObject({ moved: true, fromShelf: null, toShelf: { id: shelf, count: 1 } });
+    expect(await getCopy(book.id, copy)).toEqual({ shelfID: shelf, status: "onShelf" });
+  });
+
+  it("can't be borrowed while off the shelf, and can still be deleted from the database", async () => {
+    const shelf = await shelfWith(0);
+    const patron = await createAccount("patron");
+    const book = await createBook();
+    const copy = await addCopyRow(book.id, shelf);
+    await removeFromShelf(librarian, { bookId: book.id, copyNumber: copy });
+
+    expect(await borrowBook(patron, book.isbn, copy)).toEqual({
+      success: false,
+      message: "Book is not on a shelf",
+    });
+    expect(await getCopy(book.id, copy)).toEqual({ shelfID: null, status: "offShelf" });
+
+    const removed = await removeCopy(librarian, { bookId: book.id, copyNumber: copy });
+    expect(removed.shelf).toBeNull();
+    expect(await getCopy(book.id, copy)).toBeUndefined();
+  });
+
+  it("is librarian-only", async () => {
+    const shelf = await shelfWith(0);
+    const book = await createBook();
+    const copy = await addCopyRow(book.id, shelf);
+
+    await expect(removeFromShelf(patron, { bookId: book.id, copyNumber: copy })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    expect((await getCopy(book.id, copy))?.shelfID).toBe(shelf);
   });
 });
 
