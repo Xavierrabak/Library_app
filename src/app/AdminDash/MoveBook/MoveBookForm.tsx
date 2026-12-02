@@ -49,7 +49,7 @@ export function MoveBookForm({ shelves: initialShelves }: { shelves: ShelfOption
 
   return (
     <div className="mt-8 space-y-6">
-      <CopyPicker selected={selected} onSelect={setSelected} />
+      <CopyPicker selected={selected} onSelect={setSelected} includeBooksWithoutCopies />
       {selected && (
         <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-700">
           Selected: <strong>{selected.title}</strong>

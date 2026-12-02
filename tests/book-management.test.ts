@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addBook, moveCopy, removeCopy, returnCopy } from "@/lib/inventory";
+import { addBook, moveCopy, removeCopy, returnCopy, searchBooksAndCopies } from "@/lib/inventory";
 import {
   TEST_PREFIX,
   addCopyRow,
@@ -301,5 +301,36 @@ describe("Book Management", () => {
 
     expect(await getCopy(book.id, copy)).toBeUndefined();
     expect(await getLoan(book.id, copy)).toBeUndefined();
+  });
+});
+
+describe("Searching every book (Move a Book)", () => {
+  it("lists a book that has no copies, with no shelf or status", async () => {
+    const book = await createBook();
+
+    const { results, truncated } = await searchBooksAndCopies(book.isbn);
+
+    expect(truncated).toBe(false);
+    expect(results).toEqual([
+      expect.objectContaining({ bookId: book.id, copyNumber: null, shelfId: null, status: null }),
+    ]);
+  });
+
+  it("lists each copy of a book with its shelf and status, on or off the shelf", async () => {
+    const shelf = await createShelf(50);
+    const book = await createBook();
+    const onShelf = await addCopyRow(book.id, shelf, "onShelf");
+    const onLoan = await addCopyRow(book.id, shelf, "onLoan");
+
+    const { results } = await searchBooksAndCopies(book.isbn);
+
+    expect(results.map((r) => [r.copyNumber, r.shelfId, r.status])).toEqual([
+      [onShelf, shelf, "onShelf"],
+      [onLoan, shelf, "onLoan"],
+    ]);
+  });
+
+  it("returns nothing for a blank search", async () => {
+    expect(await searchBooksAndCopies("   ")).toEqual({ results: [], truncated: false });
   });
 });
