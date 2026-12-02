@@ -35,26 +35,20 @@ export function AccountOverview({
         </div>
       </section>
       <div className="space-y-6">
-        <section className="rounded-2xl bg-white p-6 shadow-md print-remove-shadow">
+        <section className="rounded-2xl bg-white p-6 shadow-md print-remove-shadow text-slate-500">
           <h2 className="mb-4 text-xl font-bold text-slate-800">Loans</h2>
-          <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-slate-500">
-            <LoanTable loans={props.reportData.loans} includeActorID={false} />
-          </div>
+          <LoanTable loans={props.reportData.loans} includeActorID={false} />
         </section>
-        <section className="rounded-2xl bg-white p-6 shadow-md print-remove-shadow">
+        <section className="rounded-2xl bg-white p-6 shadow-md print-remove-shadow text-slate-500">
           <h2 className="mb-4 text-xl font-bold text-slate-800">Returns </h2>
-          <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-slate-500">
-            <ReturnTable
-              returns={props.reportData.returns}
-              includeActorID={false}
-            />
-          </div>
+          <ReturnTable
+            returns={props.reportData.returns}
+            includeActorID={false}
+          />
         </section>
-        <section className="rounded-2xl bg-white p-6 shadow-md print-remove-shadow">
+        <section className="rounded-2xl bg-white p-6 shadow-md print-remove-shadow text-slate-500">
           <h2 className="mb-4 text-xl font-bold text-slate-800">Holds</h2>
-          <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-slate-500">
-            <HoldTable holds={props.reportData.holds} includeActorID={false} />
-          </div>
+          <HoldTable holds={props.reportData.holds} includeActorID={false} />
         </section>
       </div>
     </>

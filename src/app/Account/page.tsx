@@ -3,6 +3,7 @@ import { ServiceError } from "@/lib/errors";
 import { generatePatronReport, type ReportInfo } from "@/lib/reports";
 import { SESSION_COOKIE, verifySession } from "@/lib/sessionToken";
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { PrintButton } from "../_components/PrintButton";
@@ -47,6 +48,12 @@ export default function Account() {
         >
           <AccountContent />
         </Suspense>
+        <Link
+          href="/UserDash"
+          className="no-print mt-8 inline-block text-sm text-blue-600 hover:underline"
+        >
+          Back to library menu
+        </Link>
       </section>
     </main>
   );

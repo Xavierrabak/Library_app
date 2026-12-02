@@ -172,6 +172,7 @@ export function ReportForm() {
         onClick={() => void generateReport()}
         disabled={
           !reportType ||
+          reportType == "DEFAULT" ||
           (!patronID && reportType == "patronOverview") ||
           !!(startDate && endDate && !(startDate <= endDate)) ||
           (isIn(REPORTS_NEEDING_SHELF_ID) && !shelfID) ||
