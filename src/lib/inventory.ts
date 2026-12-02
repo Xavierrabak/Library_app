@@ -552,6 +552,26 @@ export async function listShelves(): Promise<ShelfInfo[]> {
   }));
 }
 
+export async function createShelf(
+  actorLoginId: string | null,
+  input: { capacity: unknown },
+): Promise<ShelfInfo> {
+  await requireLibrarian(actorLoginId);
+  const capacity = parsePositiveInt(input.capacity, "Capacity");
+  if (capacity > MAX_SHELF_CAPACITY) {
+    throw new ServiceError(
+      "INVALID_INPUT",
+      `A shelf cannot hold more than ${MAX_SHELF_CAPACITY} books.`,
+    );
+  }
+  const pool = await getPool();
+  const result = await pool
+    .request()
+    .input("capacity", sql.Int, capacity)
+    .query("INSERT INTO dbo.shelf (capacity) OUTPUT INSERTED.id VALUES (@capacity)");
+  return { id: result.recordset[0].id as number, capacity, count: 0 };
+}
+
 export interface CopySummary extends CopyRef {
   title: string;
   isbn: string | null;

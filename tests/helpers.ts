@@ -45,6 +45,10 @@ export async function createShelf(capacity: number | null = 50): Promise<number>
   return id;
 }
 
+export function trackShelf(id: number): void {
+  createdShelves.push(id);
+}
+
 export async function createBook(): Promise<{ id: number; isbn: string }> {
   const pool = await getPool();
   const isbn = validIsbn();
